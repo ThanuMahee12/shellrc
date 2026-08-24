@@ -6,7 +6,7 @@ Guidance for Claude Code (and humans) working in this repo.
 
 `shellrc` — a personal **dotfiles** repo: shell configuration and command-line
 shortcuts, versioned in one place and shared across machines. Currently Windows
-PowerShell; Linux/Bash and SSH config are planned.
+PowerShell + SSH config; Linux/Bash is planned.
 
 > 🔒 **PRIVATE REPO — keep it private.** It documents internal company
 > infrastructure (jump-host IPs, production server IPs, service-account names,
@@ -54,7 +54,7 @@ when called with no arguments.
 
 | Function | Purpose |
 |----------|---------|
-| `bench`  | List/connect/update-IP for bench servers (`sf`, `dev`, `cw`, `devr`, `stag`). `-c` connects; `-u root` (or the `devr` alias) does `ssh -t <host> "sudo su - root"`. Reads/writes IPs in `~/.ssh/config`. |
+| `bench`  | List/connect/update-IP for bench servers (`sf`, `dev`, `cw`, `devr`, `stag`). `-c` connects; `-u root` (or the `devr` alias) does `ssh -t <host> "sudo su - root"`. Reads/writes IPs in this PC's repo config (`ssh/windows/$env:COMPUTERNAME/config`). |
 | `alc`    | Connect to Alchemy production servers 1–9. `alc <n>` = yourself; `alc <n> P` / `alc <n> U` inject `ssh -t <host> "sudo su - svc_dat_alchemy"` / `svc_dat_alche_u`. |
 | `sli`    | Connect to SLI reporting servers (`dev` / `prod`). |
 | `xcp`    | `scp` wrapper for upload/download to the bench/alchemy hosts. |
@@ -66,10 +66,10 @@ when called with no arguments.
   time by injecting `ssh -t <host> "sudo su - <account>"` — do NOT reintroduce
   per-user `Host` aliases (`*_svcP`, `*_svcU`, `*-root`). Those break `scp`/`rsync`
   because `RemoteCommand` overrides the transfer command.
-- `bench`'s `Get-HostIP` / `Set-HostIP` parse `~/.ssh/config` with a regex that
-  needs each managed host (`sf_bench`, `bench-dev-thanush`, `bench-dev-stag`) to
-  stay a **standalone `Host` block with its own `HostName` line**. Don't group
-  those onto multi-host `Host` lines.
+- `bench`'s `Get-HostIP` / `Set-HostIP` parse the per-PC repo config
+  (`ssh/windows/$env:COMPUTERNAME/config`) with a regex that needs each managed host
+  (`sf_bench`, `bench-dev-thanush`, `bench-dev-stag`) to stay a **standalone `Host`
+  block with its own `HostName` line**. Don't group those onto multi-host `Host` lines.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
 
@@ -109,7 +109,7 @@ Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_ben
 ```powershell
 cd $env:USERPROFILE\shellrc
 git pull                      # ALWAYS pull first (see multi-device below)
-# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\config
+# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
@@ -145,12 +145,15 @@ Never put device-specific values directly in the committed profile.
 
 ### Keeping devices in sync (avoid conflicts)
 - `git pull` **before** you start editing, and **before** using `bench <alias> <ip>`
-  (which rewrites the tracked `ssh/windows/config`).
+  (which rewrites this PC's `ssh/windows/<COMPUTERNAME>/config`).
 - `git commit` + `git push` as soon as you finish, so other devices can pull.
-- Bench/alchemy IPs are **remote-server** state (same on every device), so sharing
-  them via git is correct — just push after changing one, pull on the others.
-- On a merge conflict in the profile or ssh config, prefer the incoming server
-  IPs, re-run the profile parse check (below), then `. $PROFILE`.
+- The **profile** (`windows/...ps1`) is shared by all machines — edits there apply
+  everywhere after a pull. **SSH configs are per-PC**, so a server-IP change on one
+  machine does NOT reach the others automatically; update each machine's own config
+  (or copy the file across) and commit.
+- On a merge conflict, the profile is the only file all machines share (per-PC ssh
+  configs rarely collide). Resolve it, re-run the profile parse check (below), then
+  `. $PROFILE`.
 
 ## Line endings
 
