@@ -17,8 +17,9 @@ shellrc/
 │   └── Microsoft.PowerShell_profile.ps1   # PowerShell functions (single source of truth)
 ├── ssh/
 │   └── windows/
-│       └── config                         # SSH config (single source of truth)
-├── install.ps1                            # Wires up profile loader + ssh Include
+│       └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
+│           └── config                      # SSH config for that PC
+├── install.ps1                            # Wires up profile loader + per-PC ssh Include
 └── .gitignore                             # Blocks keys / secrets / backups
 ```
 
@@ -29,7 +30,7 @@ git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
 & "$env:USERPROFILE\shellrc\install.ps1"
 ```
 
-`install.ps1` points your `$PROFILE` at `windows\Microsoft.PowerShell_profile.ps1` and your `~/.ssh/config` at `ssh\windows\config` (via `Include`), so the repo is the single source of truth — edit the files here and every new shell picks them up.
+`install.ps1` points your `$PROFILE` at `windows\Microsoft.PowerShell_profile.ps1` and your `~/.ssh/config` at `ssh\windows\<PC-NAME>\config` (via `Include`, per-machine), so the repo is the single source of truth — edit the files here and every new shell picks them up. On a new PC it seeds that machine's config folder from an existing one.
 
 ## Daily workflow
 
@@ -50,3 +51,4 @@ To pull updates on another machine: `git pull` (then restart PowerShell).
 - `git pull` before editing; `git commit` + `git push` after. Git is both the sync and the backup.
 - **Keys are not in the repo.** Copy them to `~/.ssh/` on each device manually: `id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`.
 - **Machine-specific settings** go in `windows/local.ps1` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
+- **SSH config is per-PC:** each machine has its own `ssh/windows/<PC-NAME>/config`. `install.ps1` seeds a new machine's folder from an existing one. A server-IP change made on one PC won't auto-apply to others — update each machine's config (or copy the file across).

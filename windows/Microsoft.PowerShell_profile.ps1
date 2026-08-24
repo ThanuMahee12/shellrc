@@ -9,9 +9,9 @@ function bench {
         [string]$u  # User account (optional, for root access)
     )
 
-    # SSH config lives in the shellrc repo (~/.ssh/config just Includes it).
-    # Fall back to ~/.ssh/config if the repo copy is not present.
-    $sshConfig = "$env:USERPROFILE\shellrc\ssh\windows\config"
+    # SSH config lives in the shellrc repo, per-PC (~/.ssh/config just Includes it).
+    # Fall back to ~/.ssh/config if this machine's repo copy is not present.
+    $sshConfig = "$env:USERPROFILE\shellrc\ssh\windows\$env:COMPUTERNAME\config"
     if (-not (Test-Path $sshConfig)) { $sshConfig = "$env:USERPROFILE\.ssh\config" }
     $content = Get-Content $sshConfig -Raw
 

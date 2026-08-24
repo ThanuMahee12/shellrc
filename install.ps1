@@ -35,32 +35,48 @@ if (Test-Path $target) {
 Set-Content -Path $target -Value $loader -Encoding utf8
 Write-Host "Installed shellrc loader -> $target" -ForegroundColor Green
 
-# --- SSH config: point ~/.ssh/config at the repo copy via Include -------------
-$repoSshConfig = Join-Path $PSScriptRoot 'ssh\windows\config'
-if (Test-Path $repoSshConfig) {
-    $sshDir  = Join-Path $env:USERPROFILE '.ssh'
-    $sshFile = Join-Path $sshDir 'config'
-    New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+# --- SSH config: per-PC. Wire ~/.ssh/config at THIS machine's config ----------
+$pc    = $env:COMPUTERNAME
+$pcDir = Join-Path $PSScriptRoot "ssh\windows\$pc"
+$repoSshConfig = Join-Path $pcDir 'config'
 
-    $includeStub = @'
+# New machine? Seed its config from an existing PC's config (full per-PC model).
+if (-not (Test-Path $repoSshConfig)) {
+    New-Item -ItemType Directory -Force -Path $pcDir | Out-Null
+    $template = Get-ChildItem (Join-Path $PSScriptRoot 'ssh\windows') -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'config' } |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if ($template) {
+        Copy-Item $template $repoSshConfig
+        Write-Host "Seeded new per-PC ssh config for '$pc' from: $template" -ForegroundColor Yellow
+        Write-Host "  Review it, then commit:  git add ssh/windows/$pc/config" -ForegroundColor Yellow
+    } else {
+        Set-Content $repoSshConfig "# SSH config for $pc`r`n" -Encoding ascii
+        Write-Host "Created empty per-PC ssh config for '$pc'." -ForegroundColor Yellow
+    }
+}
+
+$sshDir  = Join-Path $env:USERPROFILE '.ssh'
+$sshFile = Join-Path $sshDir 'config'
+New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+
+$includeStub = @"
 # =============================================================================
-#  Managed by shellrc (git).  Real config lives in the repo:
-#      ~/shellrc/ssh/windows/config
+#  Managed by shellrc (git).  Real config lives in the repo (per-PC):
+#      ~/shellrc/ssh/windows/$pc/config
 #  Edit the REPO file, not this one. This just includes it.
 # =============================================================================
-Include ../shellrc/ssh/windows/config
-'@
-    if (Test-Path $sshFile) {
-        # Skip if it's already just our Include stub
-        $existing = Get-Content $sshFile -Raw -ErrorAction SilentlyContinue
-        if ($existing -notmatch 'shellrc/ssh/windows/config') {
-            $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-            Copy-Item $sshFile "$sshFile.bak-$stamp" -Force
-            Write-Host "Backed up existing ssh config -> $sshFile.bak-$stamp" -ForegroundColor DarkGray
-        }
+Include ../shellrc/ssh/windows/$pc/config
+"@
+if (Test-Path $sshFile) {
+    $existing = Get-Content $sshFile -Raw -ErrorAction SilentlyContinue
+    if ($existing -notmatch 'shellrc/ssh/windows/') {
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+        Copy-Item $sshFile "$sshFile.bak-$stamp" -Force
+        Write-Host "Backed up existing ssh config -> $sshFile.bak-$stamp" -ForegroundColor DarkGray
     }
-    Set-Content -Path $sshFile -Value $includeStub -Encoding ascii
-    Write-Host "Wired ~/.ssh/config -> repo (Include)" -ForegroundColor Green
 }
+Set-Content -Path $sshFile -Value $includeStub -Encoding ascii
+Write-Host "Wired ~/.ssh/config -> repo (per-PC: $pc)" -ForegroundColor Green
 
 Write-Host "Restart PowerShell (or run: . `$PROFILE) to load your functions." -ForegroundColor Cyan

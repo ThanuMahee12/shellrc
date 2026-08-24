@@ -21,7 +21,8 @@ shellrc/
 │   └── Microsoft.PowerShell_profile.ps1   # THE real PowerShell profile (edit here)
 ├── ssh/
 │   └── windows/
-│       └── config                         # THE real SSH config (edit here)
+│       └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
+│           └── config                      # THE real SSH config for that PC (edit here)
 ├── install.ps1                            # Wires up profile loader + ssh Include
 ├── .gitignore                             # Blocks keys / secrets / backups
 ├── README.md                              # Human setup + workflow
@@ -72,19 +73,25 @@ when called with no arguments.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
 
-## SSH config (in repo)
+## SSH config (in repo, PER-PC)
 
-The real SSH config is **`ssh/windows/config`** in this repo. The machine's
-`~/.ssh/config` is a stub containing only `Include ../shellrc/ssh/windows/config`
-(relative path resolves from `~/.ssh` to the repo). `install.ps1` writes that stub
-(backing up any existing config first). Symlinks were not used — they require admin
-on this machine; `Include` is the no-admin equivalent.
+SSH config is **per-machine**: the real file is
+**`ssh/windows/<COMPUTERNAME>/config`** (this machine: `SL-THANUMAHEE12`). Each PC
+has its own full config folder — the shared hosts are intentionally duplicated per
+machine (chosen over a shared+override model for full isolation). The machine's
+`~/.ssh/config` is a stub: `Include ../shellrc/ssh/windows/<COMPUTERNAME>/config`
+(relative path resolves from `~/.ssh`). Symlinks weren't used — they require admin
+here; `Include` is the no-admin equivalent.
 
-- ✅ **Edit `ssh/windows/config`** in the repo. `~/.ssh/config` should stay the
-  one-line Include stub — don't put host definitions there.
-- `bench`'s `$sshConfig` variable points at the repo config so its `Get-HostIP` /
-  `Set-HostIP` read and update the tracked file (so `bench sf <newip>` edits the
-  repo copy — commit it afterward).
+- ✅ **Edit `ssh/windows/<COMPUTERNAME>/config`** for the machine you're on.
+  `~/.ssh/config` stays the one-line Include stub — don't put hosts there.
+- `bench`'s `$sshConfig` uses `$env:COMPUTERNAME`, so `Get-HostIP` / `Set-HostIP`
+  read/update **this PC's** config (so `bench sf <newip>` edits the per-PC file —
+  commit it afterward). Because configs are per-PC, an IP change on one machine does
+  NOT propagate to others; update each machine's config (or copy the file over).
+- **New machine:** `install.ps1` detects `$env:COMPUTERNAME`; if that PC has no
+  folder yet, it seeds one by copying an existing PC's config as a starting point,
+  then you review + commit `ssh/windows/<NEWPC>/config`.
 
 Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_bench`,
 `alchmy_ny5p01`–`09`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
