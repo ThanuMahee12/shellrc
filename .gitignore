@@ -17,11 +17,17 @@ authorized_keys*
 .env
 secrets*
 credentials*
+.credentials
 
 # Per-device overrides (machine-specific, never committed)
 *.local.ps1
 local.ps1
 **/local.ps1
+local.sh
+**/local.sh
+
+# Per-device machine label (written by install.sh)
+.shellrc-machine
 
 # =============================================================================
 #  Backups / temp / OS cruft

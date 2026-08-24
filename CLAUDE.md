@@ -5,8 +5,8 @@ Guidance for Claude Code (and humans) working in this repo.
 ## What this repo is
 
 `shellrc` — a personal **dotfiles** repo: shell configuration and command-line
-shortcuts, versioned in one place and shared across machines. Currently Windows
-PowerShell + SSH config; Linux/Bash is planned.
+shortcuts, versioned in one place and shared across machines. Covers Windows
+PowerShell and Linux Bash, each with its own per-machine SSH config.
 
 > 🔒 **PRIVATE REPO — keep it private.** It documents internal company
 > infrastructure (jump-host IPs, production server IPs, service-account names,
@@ -19,17 +19,30 @@ PowerShell + SSH config; Linux/Bash is planned.
 shellrc/
 ├── windows/
 │   └── Microsoft.PowerShell_profile.ps1   # THE real PowerShell profile (edit here)
+├── linux/
+│   ├── bashrc                             # THE real Bash helpers (edit here), shared
+│   └── local.sh                           # per-device overrides (git-ignored)
 ├── ssh/
-│   └── windows/
-│       └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
-│           └── config                      # THE real SSH config for that PC (edit here)
-├── install.ps1                            # Wires up profile loader + ssh Include
+│   ├── windows/
+│   │   └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
+│   │       └── config                      # THE real SSH config for that PC (edit here)
+│   └── linux/
+│       └── <LABEL>/                        # per-machine (e.g. bench-dev)
+│           └── config                      # THE real SSH config for that box (edit here)
+├── .claude/
+│   ├── agents/                             # repo-scoped subagents (validators, porter)
+│   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
+├── install.ps1                            # Windows: profile loader + ssh Include
+├── install.sh                             # Linux:   bashrc loader + ssh Include
+├── .gitattributes                         # Line-ending rules (ps1=CRLF, config/sh=LF)
 ├── .gitignore                             # Blocks keys / secrets / backups
 ├── README.md                              # Human setup + workflow
 └── CLAUDE.md                              # This file
 ```
 
-Planned (not yet added): `linux/` (bash aliases), `install.sh`.
+**Shell config is shared per platform; SSH config is per machine.** One
+`linux/bashrc` serves every Linux box, one `windows/…ps1` serves every PC, but
+each machine gets its own `ssh/<platform>/<machine>/config`.
 
 ## Single source of truth — how the profile loads
 
@@ -47,10 +60,27 @@ a symlink and NOT synced.
 `install.ps1` regenerates that loader on a new machine (and backs up any existing
 profile to `*.bak-<timestamp>`).
 
-## What's in the PowerShell profile
+### Linux: how the bashrc loads
 
-Helper functions for connecting to / managing remote servers. Each prints usage
-when called with no arguments.
+Same shape. The real file is **`linux/bashrc`** in this repo; `~/.bashrc` gets a
+guarded loader block between `# >>> shellrc >>>` and `# <<< shellrc <<<` that
+sources it. `install.sh` writes that block and is idempotent — re-running it
+after a `git pull` is a no-op.
+
+- ✅ **Always edit `linux/bashrc`.** Reload with `. ~/.bashrc`.
+- ❌ **Never edit `~/.bash_aliases_custom`** — the pre-repo copy of these
+  helpers. It is root-owned, a generation behind, and `install.sh` comments out
+  the block in `~/.bashrc` that sourced it. It is left on disk untouched.
+
+**Machine label.** Per-machine paths key off a short label in
+`~/.shellrc-machine` (git-ignored), written by `install.sh`. It is *not* derived
+from the hostname: these boxes are EC2 instances whose auto-hostname changes
+whenever the private IP does, which would orphan the config directory.
+
+## What's in the shell helpers
+
+The same helper functions exist twice — PowerShell in `windows/…ps1`, Bash in
+`linux/bashrc`. Each prints usage when called with no arguments.
 
 | Function | Purpose |
 |----------|---------|
@@ -60,6 +90,21 @@ when called with no arguments.
 | `xcp`    | `scp` wrapper for upload/download to the bench/alchemy hosts. |
 | `xrsync` | `rsync` wrapper (download default, `-up` to upload; `-del`, `-dry`, `-exclude`). |
 | `devhub` | Start/stop/status of EC2 devHub instances via AWS CLI (`on`/`off`/`status`/`ip`, `-u thanu|jana`). |
+
+All six exist on both platforms. Known divergences, PowerShell side:
+
+- `alc`'s server list misprints 7/8/9 as `alchmy_ny5p06` (display only — it
+  connects to the right host).
+- `xcp`/`xrsync` accept only `alc1-6`; the Bash side accepts `alc1-9` plus
+  `bench-dev`, `sli-dev` and `sli-prod`.
+- `sli dev` targets host `slidev`, which the Windows SSH config does not define
+  (the Linux config does).
+- `xcp`/`xrsync` `-u P|U` build `*_svcP`/`*_svcU` hosts. Those carry
+  `RemoteCommand`, which hijacks a transfer, so that path cannot work as written.
+  The Bash side warns on stderr when you use it; PowerShell fails silently.
+
+The `dotfiles-porter` agent in `.claude/agents/` exists to diff these two and
+port a helper across.
 
 ### Conventions to preserve when editing these functions
 - **One SSH config entry per machine.** Different users are selected at connect
@@ -72,6 +117,14 @@ when called with no arguments.
   block with its own `HostName` line**. Don't group those onto multi-host `Host` lines.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
+- **Never match SSH hosts by substring.** `grep "Host $name"` and
+  `sed "/Host $name/,/HostName/"` also match longer names — `sf_bench` hits
+  `sf_bench_svc_dshare_p` — and a `bench sf <ip>` built that way silently
+  rewrote two hosts, losing the second one's real IP. `linux/bashrc` uses
+  exact-match `awk` helpers (`_shellrc_get_host_ip` / `_shellrc_set_host_ip`);
+  keep it that way.
+- Bash helpers must survive `set -u`: use `"${1:-}"`, never a bare `"$1"`, for
+  optional arguments.
 
 ## SSH config (in repo, PER-PC)
 
@@ -93,8 +146,14 @@ here; `Include` is the no-admin equivalent.
   folder yet, it seeds one by copying an existing PC's config as a starting point,
   then you review + commit `ssh/windows/<NEWPC>/config`.
 
+On Linux the same model applies with `ssh/linux/<LABEL>/config`, wired by
+`install.sh` as `Include ~/shellrc/ssh/linux/<LABEL>/config`. The Linux config is
+a generation ahead of the Windows one: it additionally defines `slidev`,
+`github.schonfeld.com`, and 15 `*_svcP`/`*_svcU` hosts carrying `RemoteCommand`
+(the model Windows dropped).
+
 Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_bench`,
-`alchmy_ny5p01`–`09`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
+`alchmy_ny5p01`–`09`, `slidev`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
 `Compression`) are set via a top `Host *` block; Schonfeld hosts route through
 `ProxyJump sf_jump`.
 
@@ -107,6 +166,7 @@ Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_ben
 ## Workflow
 
 ```powershell
+# Windows
 cd $env:USERPROFILE\shellrc
 git pull                      # ALWAYS pull first (see multi-device below)
 # edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
@@ -116,6 +176,17 @@ git push
 ```
 Reload without restarting the shell: `. $PROFILE`.
 
+```bash
+# Linux
+cd ~/shellrc
+git pull
+# edit linux/bashrc  or  ssh/linux/<LABEL>/config
+git add -A
+git commit -m "tweak: <what changed>"
+git push
+```
+Reload without restarting the shell: `. ~/.bashrc`.
+
 ## Multi-device usage
 
 This repo is used on several machines. Git is the sync mechanism **and** the
@@ -124,12 +195,20 @@ backup — there are no manual `.bak` files to keep; roll back with
 
 ### First-time setup on a new device
 ```powershell
+# Windows
 git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
 & "$env:USERPROFILE\shellrc\install.ps1"
 ```
-- **Always clone to `~/shellrc`** (`$env:USERPROFILE\shellrc`). The profile loader
-  and the `~/.ssh/config` Include both hard-assume that path.
-- `install.ps1` is idempotent — safe to re-run after a `git pull`.
+
+```bash
+# Linux  (the label keys this box's ssh config dir; omit it to be prompted)
+git clone git@github.com:ThanuMahee12/shellrc.git ~/shellrc
+~/shellrc/install.sh <machine-label>
+```
+- **Always clone to `~/shellrc`** (`$env:USERPROFILE\shellrc` on Windows). Both
+  loaders and both `~/.ssh/config` Includes hard-assume that path.
+- Both installers are idempotent — safe to re-run after a `git pull`. Each backs
+  up what it replaces to `*.bak-<timestamp>`.
 
 ### Per-device SECRETS are NOT in the repo
 The SSH config references key files by path, but the keys themselves are
@@ -138,10 +217,11 @@ The SSH config references key files by path, but the keys themselves are
 definitions resolve but auth fails. Never commit these.
 
 ### Per-device OVERRIDES
-Anything that must differ per machine goes in `windows\local.ps1`
-(git-ignored; sourced at the end of the profile if present). Examples: a
-machine-specific `$env:AWS_PROFILE`, extra aliases, a different default user.
-Never put device-specific values directly in the committed profile.
+Anything that must differ per machine goes in `windows\local.ps1` or
+`linux/local.sh` (both git-ignored; sourced at the end of the respective shell
+config if present). Examples: a machine-specific `$env:AWS_PROFILE`, extra
+aliases, a different default user. Never put device-specific values directly in
+the committed profile or bashrc.
 
 ### Keeping devices in sync (avoid conflicts)
 - `git pull` **before** you start editing, and **before** using `bench <alias> <ip>`
@@ -163,13 +243,29 @@ hand.
 
 ## Validating changes before commit
 
+Run `/check-shellrc` (the skill in `.claude/skills/`) for the full sweep, or by
+hand:
+
 ```powershell
-# Parse-check the profile (catches missing commas etc.)
+# Windows: parse-check the profile (catches missing commas etc.)
 $e=$null; [System.Management.Automation.Language.Parser]::ParseFile(
   "$env:USERPROFILE\shellrc\windows\Microsoft.PowerShell_profile.ps1",[ref]$null,[ref]$e); $e
 # Confirm functions load in a clean shell
 powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 ```
+
+```bash
+# Linux: syntax + confirm all six load
+bash -n linux/bashrc
+bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
+  declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
+# Every host in a config parses and resolves (never opens a connection)
+for h in $(grep -E "^Host " ssh/linux/*/config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
+  ssh -F ssh/linux/*/config -G "$h" >/dev/null || echo "FAIL $h"; done
+```
+
+When editing `install.sh`, test it against a throwaway `HOME` — never your real
+one — and run it twice to prove idempotency.
 
 ## Never commit
 
