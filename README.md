@@ -4,7 +4,7 @@ My personal shell configuration and command-line shortcuts, versioned in one pla
 
 Includes:
 - **PowerShell** profile with helper functions (`alc`, `bench`, `xcp`, `xrsync`, `devhub`) for connecting to and managing remote servers
-- **SSH** config — host definitions, jump hosts, keep-alives (`ssh/windows/config`, wired into `~/.ssh/config` via `Include`)
+- **SSH** config — host definitions, jump hosts, keep-alives (per-PC: `ssh/windows/<PC-NAME>/config`, wired into `~/.ssh/config` via `Include`)
 - **Bash/Linux** aliases and shortcuts _(planned)_
 
 > ⚠️ **Private repo only.** Contains internal host IPs, usernames, and service-account names. Never make public. Private keys (`*.pem`, `id_*`) are excluded via `.gitignore` and must never be committed.
@@ -20,7 +20,10 @@ shellrc/
 │       └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
 │           └── config                      # SSH config for that PC
 ├── install.ps1                            # Wires up profile loader + per-PC ssh Include
-└── .gitignore                             # Blocks keys / secrets / backups
+├── .gitignore                             # Blocks keys / secrets / backups
+├── .gitattributes                         # Line-ending rules (ps1=CRLF, config/sh=LF)
+├── README.md                              # This file
+└── CLAUDE.md                              # Guidance for Claude Code / contributors
 ```
 
 ## Setup on a new Windows machine
@@ -38,6 +41,8 @@ Edit the profile in the repo, then commit:
 
 ```powershell
 cd "$env:USERPROFILE\shellrc"
+git pull                          # pull first (multi-device)
+# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
