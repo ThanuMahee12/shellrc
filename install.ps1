@@ -34,4 +34,33 @@ if (Test-Path $target) {
 
 Set-Content -Path $target -Value $loader -Encoding utf8
 Write-Host "Installed shellrc loader -> $target" -ForegroundColor Green
+
+# --- SSH config: point ~/.ssh/config at the repo copy via Include -------------
+$repoSshConfig = Join-Path $PSScriptRoot 'ssh\windows\config'
+if (Test-Path $repoSshConfig) {
+    $sshDir  = Join-Path $env:USERPROFILE '.ssh'
+    $sshFile = Join-Path $sshDir 'config'
+    New-Item -ItemType Directory -Force -Path $sshDir | Out-Null
+
+    $includeStub = @'
+# =============================================================================
+#  Managed by shellrc (git).  Real config lives in the repo:
+#      ~/shellrc/ssh/windows/config
+#  Edit the REPO file, not this one. This just includes it.
+# =============================================================================
+Include ../shellrc/ssh/windows/config
+'@
+    if (Test-Path $sshFile) {
+        # Skip if it's already just our Include stub
+        $existing = Get-Content $sshFile -Raw -ErrorAction SilentlyContinue
+        if ($existing -notmatch 'shellrc/ssh/windows/config') {
+            $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+            Copy-Item $sshFile "$sshFile.bak-$stamp" -Force
+            Write-Host "Backed up existing ssh config -> $sshFile.bak-$stamp" -ForegroundColor DarkGray
+        }
+    }
+    Set-Content -Path $sshFile -Value $includeStub -Encoding ascii
+    Write-Host "Wired ~/.ssh/config -> repo (Include)" -ForegroundColor Green
+}
+
 Write-Host "Restart PowerShell (or run: . `$PROFILE) to load your functions." -ForegroundColor Cyan

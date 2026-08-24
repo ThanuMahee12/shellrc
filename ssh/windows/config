@@ -1,0 +1,181 @@
+# =============================================================================
+# SSH Configuration
+# =============================================================================
+
+# =============================================================================
+# Global Defaults (apply to ALL hosts; per-host settings below still win)
+#   Only additive/keepalive keys here - nothing that overrides identities.
+# =============================================================================
+Host *
+  ServerAliveInterval 60
+  ServerAliveCountMax 3
+  TCPKeepAlive yes
+  Compression yes
+  AddKeysToAgent yes
+
+# =============================================================================
+# Git Repositories (GitHub/GitLab)
+# =============================================================================
+
+# GitLab (Personal)
+Host gitlab.com
+  Hostname gitlab.com
+  User git
+  IdentityFile ~/.ssh/id_gitlab
+  IdentitiesOnly yes
+
+# GitHub (Personal)
+Host github.com
+  Hostname github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+
+# GitHub (Work - via SF proxy)
+Host githubsf.com
+  Hostname github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+  ProxyJump sf_jump
+  ForwardAgent yes
+
+# GitHub (Work - Schonfeld domain)
+Host githubsf.schonfeld.com
+  Hostname github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+  ProxyJump sf_jump
+  ForwardAgent yes
+
+# =============================================================================
+# Jump Servers
+# =============================================================================
+
+# Schonfeld Jump Server
+Host sf_jump
+  HostName 10.202.210.201
+  User bthanujan.mahendran
+  IdentityFile ~/.ssh/id_ed25519
+
+# =============================================================================
+# Development Servers
+# =============================================================================
+
+# Bench Development
+#   login as thanumahee:  bench dev -c
+#   sudo to root:         bench dev -c -u root   (or: bench devr -c)
+Host bench-dev-thanush
+  User thanumahee
+  HostName 10.167.36.85
+  IdentityFile ~/.ssh/ivedha.pem
+
+# Bench Development (Stagging)
+Host bench-dev-stag
+  User bench
+  HostName 10.43.0.90
+  IdentityFile ~/.ssh/id_ed25519
+
+# Alchemy Development (AWS)
+Host dev-alchmy
+  User ec2-user
+  HostName 172.31.37.223
+  IdentityFile ~/.ssh/ec2-pair.pem
+
+# Data Migration Development Server
+Host data_migration_dev_server
+  HostName ny5-dvedpadm01.dev.schonfeld.com
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+# =============================================================================
+# Schonfeld Infrastructure (via sf_jump)
+# =============================================================================
+
+# Bench Servers
+Host sf_bench
+  HostName 10.74.234.196
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+Host sf_bench_svc_dshare_p
+  HostName 10.74.232.219
+  User svc_dshare_p
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+# Databricks Servers
+Host sf_databricks_dev
+  HostName 10.74.237.93
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+Host sf_databricks_prod
+  HostName 10.74.237.202
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+# Sandbox
+Host SF_SANDBOX
+  HostName 10.74.237.140
+  User ec2-user
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+# =============================================================================
+# Data Alchemy Production Servers (via sf_jump)
+#   base  = login as yourself
+#   _svcP = then sudo su - svc_dat_alchemy
+#   _svcU = then sudo su - svc_dat_alche_u
+#   Common settings inherited from the "Host alchmy_ny5p*" block below.
+# =============================================================================
+
+# One entry per machine. Service accounts are chosen at connect time by the
+# `alc` helper:  alc <n> P  ->  ssh -t alchmy_ny5p0<n> "sudo su - svc_dat_alchemy"
+#               alc <n> U  ->  ssh -t alchmy_ny5p0<n> "sudo su - svc_dat_alche_u"
+Host alchmy_ny5p01
+  HostName 10.202.210.141
+Host alchmy_ny5p02
+  HostName 10.202.210.162
+Host alchmy_ny5p03
+  HostName 10.202.210.163
+Host alchmy_ny5p04
+  HostName 10.202.210.164
+Host alchmy_ny5p05
+  HostName 10.202.210.165
+Host alchmy_ny5p06
+  HostName 10.202.210.166
+Host alchmy_ny5p07
+  HostName 10.202.210.167
+Host alchmy_ny5p08
+  HostName 10.202.210.168
+Host alchmy_ny5p09
+  HostName 10.202.210.169
+
+# Common settings for every Alchemy host
+Host alchmy_ny5p*
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+# =============================================================================
+# SLI Reporting (via sf_jump)
+# =============================================================================
+Host sliprod
+  HostName 10.202.210.177
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519

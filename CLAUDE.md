@@ -19,13 +19,16 @@ PowerShell; Linux/Bash and SSH config are planned.
 shellrc/
 ├── windows/
 │   └── Microsoft.PowerShell_profile.ps1   # THE real PowerShell profile (edit here)
-├── install.ps1                            # Wires up the loader on a Windows machine
+├── ssh/
+│   └── windows/
+│       └── config                         # THE real SSH config (edit here)
+├── install.ps1                            # Wires up profile loader + ssh Include
 ├── .gitignore                             # Blocks keys / secrets / backups
 ├── README.md                              # Human setup + workflow
 └── CLAUDE.md                              # This file
 ```
 
-Planned (not yet added): `ssh/config`, `linux/` (bash aliases), `install.sh`.
+Planned (not yet added): `linux/` (bash aliases), `install.sh`.
 
 ## Single source of truth — how the profile loads
 
@@ -69,14 +72,24 @@ when called with no arguments.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
 
-## SSH config relationship (external, not yet in repo)
+## SSH config (in repo)
 
-The functions depend on `~/.ssh/config` host aliases: `sf_jump` (jump host),
-`bench-dev-thanush`, `bench-dev-stag`, `sf_bench`, `alchmy_ny5p01`–`09`, `sliprod`,
-etc. That file also sets global keep-alives (`ServerAliveInterval`, `Compression`)
-and routes Schonfeld hosts through `ProxyJump sf_jump`. It is **not** in this repo
-yet — when adding it, wire it via SSH `Include` (or a symlink) so the repo stays
-the single source of truth, and repoint `bench`'s `$sshConfig` variable accordingly.
+The real SSH config is **`ssh/windows/config`** in this repo. The machine's
+`~/.ssh/config` is a stub containing only `Include ../shellrc/ssh/windows/config`
+(relative path resolves from `~/.ssh` to the repo). `install.ps1` writes that stub
+(backing up any existing config first). Symlinks were not used — they require admin
+on this machine; `Include` is the no-admin equivalent.
+
+- ✅ **Edit `ssh/windows/config`** in the repo. `~/.ssh/config` should stay the
+  one-line Include stub — don't put host definitions there.
+- `bench`'s `$sshConfig` variable points at the repo config so its `Get-HostIP` /
+  `Set-HostIP` read and update the tracked file (so `bench sf <newip>` edits the
+  repo copy — commit it afterward).
+
+Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_bench`,
+`alchmy_ny5p01`–`09`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
+`Compression`) are set via a top `Host *` block; Schonfeld hosts route through
+`ProxyJump sf_jump`.
 
 ## Platform notes
 

@@ -9,7 +9,10 @@ function bench {
         [string]$u  # User account (optional, for root access)
     )
 
-    $sshConfig = "$env:USERPROFILE\.ssh\config"
+    # SSH config lives in the shellrc repo (~/.ssh/config just Includes it).
+    # Fall back to ~/.ssh/config if the repo copy is not present.
+    $sshConfig = "$env:USERPROFILE\shellrc\ssh\windows\config"
+    if (-not (Test-Path $sshConfig)) { $sshConfig = "$env:USERPROFILE\.ssh\config" }
     $content = Get-Content $sshConfig -Raw
 
     # Define bench servers: alias -> ssh host name
