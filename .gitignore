@@ -17,7 +17,11 @@ authorized_keys*
 .env
 secrets*
 credentials*
+
+# Per-device overrides (machine-specific, never committed)
 *.local.ps1
+local.ps1
+**/local.ps1
 
 # =============================================================================
 #  Backups / temp / OS cruft

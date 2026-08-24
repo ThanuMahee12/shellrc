@@ -101,14 +101,55 @@ Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_ben
 
 ```powershell
 cd $env:USERPROFILE\shellrc
-# edit windows\Microsoft.PowerShell_profile.ps1
+git pull                      # ALWAYS pull first (see multi-device below)
+# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
 ```
-Reload without restarting: `. $PROFILE`. On another machine:
-`git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"` then
-`& "$env:USERPROFILE\shellrc\install.ps1"`.
+Reload without restarting the shell: `. $PROFILE`.
+
+## Multi-device usage
+
+This repo is used on several machines. Git is the sync mechanism **and** the
+backup — there are no manual `.bak` files to keep; roll back with
+`git checkout <commit> -- <file>` or `git revert`.
+
+### First-time setup on a new device
+```powershell
+git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
+& "$env:USERPROFILE\shellrc\install.ps1"
+```
+- **Always clone to `~/shellrc`** (`$env:USERPROFILE\shellrc`). The profile loader
+  and the `~/.ssh/config` Include both hard-assume that path.
+- `install.ps1` is idempotent — safe to re-run after a `git pull`.
+
+### Per-device SECRETS are NOT in the repo
+The SSH config references key files by path, but the keys themselves are
+`.gitignore`d and must be copied to each device manually into `~/.ssh/`:
+`id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`. Without them, host
+definitions resolve but auth fails. Never commit these.
+
+### Per-device OVERRIDES
+Anything that must differ per machine goes in `windows\local.ps1`
+(git-ignored; sourced at the end of the profile if present). Examples: a
+machine-specific `$env:AWS_PROFILE`, extra aliases, a different default user.
+Never put device-specific values directly in the committed profile.
+
+### Keeping devices in sync (avoid conflicts)
+- `git pull` **before** you start editing, and **before** using `bench <alias> <ip>`
+  (which rewrites the tracked `ssh/windows/config`).
+- `git commit` + `git push` as soon as you finish, so other devices can pull.
+- Bench/alchemy IPs are **remote-server** state (same on every device), so sharing
+  them via git is correct — just push after changing one, pull on the others.
+- On a merge conflict in the profile or ssh config, prefer the incoming server
+  IPs, re-run the profile parse check (below), then `. $PROFILE`.
+
+## Line endings
+
+`.gitattributes` pins `*.ps1` to CRLF and `ssh/**/config` + `*.sh` to LF so files
+stay consistent across Windows and Linux checkouts. Don't "fix" line endings by
+hand.
 
 ## Validating changes before commit
 

@@ -638,3 +638,11 @@ $ChocolateyProfile = "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
 if (Test-Path($ChocolateyProfile)) {
   Import-Module "$ChocolateyProfile"
 }
+
+# =============================================================================
+#  Per-device overrides (NOT committed - see .gitignore).
+#  Put machine-specific settings/aliases in  shellrc\windows\local.ps1
+#  e.g.  $env:AWS_PROFILE = "..."   or   Set-Alias ...
+# =============================================================================
+$localOverride = Join-Path $PSScriptRoot 'local.ps1'
+if (Test-Path $localOverride) { . $localOverride }

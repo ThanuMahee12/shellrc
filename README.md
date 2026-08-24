@@ -43,3 +43,10 @@ git push
 ```
 
 To pull updates on another machine: `git pull` (then restart PowerShell).
+
+## Using on multiple devices
+
+- **Clone to `~/shellrc` on every device** (the loader and SSH `Include` assume that path).
+- `git pull` before editing; `git commit` + `git push` after. Git is both the sync and the backup.
+- **Keys are not in the repo.** Copy them to `~/.ssh/` on each device manually: `id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`.
+- **Machine-specific settings** go in `windows/local.ps1` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
