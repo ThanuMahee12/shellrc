@@ -173,6 +173,13 @@ Host alchmy_ny5p*
 # =============================================================================
 # SLI Reporting (via sf_jump)
 # =============================================================================
+Host slidev
+  HostName 10.202.67.114
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
 Host sliprod
   HostName 10.202.210.177
   User bthanujan.mahendran
