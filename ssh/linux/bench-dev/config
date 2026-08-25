@@ -347,3 +347,14 @@ Host sliprod
   ProxyJump sf_jump
   ForwardAgent yes
   IdentityFile ~/.ssh/id_ed25519
+
+# =============================================================================
+# CWIQ PIPE Production Servers (via sf_jump)
+# =============================================================================
+
+Host cwiq_pipe08
+  HostName ny5-predpingest08
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
