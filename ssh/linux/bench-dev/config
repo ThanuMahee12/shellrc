@@ -334,6 +334,18 @@ Host alchmy_ny5p09_svcU
   RequestTTY yes
   RemoteCommand sudo su - svc_dat_alche_u
 
+# =============================================================================
+# CWIQ PIPE Production Servers (via sf_jump)
+# =============================================================================
+
+Host cwiq_pipe08
+  HostName ny5-predpingest08
+  User bthanujan.mahendran
+  ProxyJump sf_jump
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+
+  
 Host slidev
   HostName 10.202.67.114
   User bthanujan.mahendran
@@ -348,13 +360,3 @@ Host sliprod
   ForwardAgent yes
   IdentityFile ~/.ssh/id_ed25519
 
-# =============================================================================
-# CWIQ PIPE Production Servers (via sf_jump)
-# =============================================================================
-
-Host cwiq_pipe08
-  HostName ny5-predpingest08
-  User bthanujan.mahendran
-  ProxyJump sf_jump
-  ForwardAgent yes
-  IdentityFile ~/.ssh/id_ed25519
