@@ -143,6 +143,7 @@ bench() {
         ["cw"]="bench-dev-thanush"
         ["devr"]="bench-dev-thanush"
         ["stag"]="bench-dev-stag"
+        ["jana"]="bench-dev-jana"
     )
 
     # Aliases that sudo to root after connecting (also via: -u root)
@@ -156,6 +157,7 @@ bench() {
         echo -e "  ${CYAN}cw   -> bench-dev-thanush  ($(_shellrc_get_host_ip 'bench-dev-thanush'))${NC}"
         echo -e "  ${CYAN}devr -> bench-dev-thanush  ($(_shellrc_get_host_ip 'bench-dev-thanush')) [sudo root]${NC}"
         echo -e "  ${CYAN}stag -> bench-dev-stag     ($(_shellrc_get_host_ip 'bench-dev-stag'))${NC}"
+        echo -e "  ${CYAN}jana -> bench-dev-jana     ($(_shellrc_get_host_ip 'bench-dev-jana'))${NC}"
         echo -e "\n${YELLOW}Usage:${NC}"
         echo -e "  ${WHITE}bench <alias>              Show current IP${NC}"
         echo -e "  ${WHITE}bench <alias> -c           Connect to bench${NC}"
@@ -477,6 +479,7 @@ _shellrc_resolve_transfer_host() {
     declare -A bench_servers=(
         ["sf"]="sf_bench"   ["dev"]="bench-dev-thanush"
         ["cw"]="bench-dev-thanush" ["stag"]="bench-dev-stag"
+        ["jana"]="bench-dev-jana"
     )
 
     local ssh_host=""
@@ -507,7 +510,7 @@ _shellrc_resolve_transfer_host() {
 
     if [[ -z "$ssh_host" ]]; then
         echo -e "${RED}Unknown server: $server${NC}" >&2
-        echo -e "${YELLOW}Use: alc1-9, bench-sf, bench-dev, bench-cw, bench-stag, sli-dev, sli-prod${NC}" >&2
+        echo -e "${YELLOW}Use: alc1-9, bench-sf, bench-dev, bench-cw, bench-stag, bench-jana, sli-dev, sli-prod${NC}" >&2
         return 1
     fi
     echo "$ssh_host"
@@ -520,6 +523,7 @@ _shellrc_transfer_servers_help() {
     echo -e "  ${CYAN}bench-dev   Dev Bench (bench-dev-thanush)${NC}"
     echo -e "  ${CYAN}bench-cw    CW Dev Bench${NC}"
     echo -e "  ${CYAN}bench-stag  Staging Bench${NC}"
+    echo -e "  ${CYAN}bench-jana  jananthini.shuresh's bench box${NC}"
     echo -e "  ${CYAN}sli-dev     SLI reporting dev${NC}"
     echo -e "  ${CYAN}sli-prod    SLI reporting prod${NC}"
 }

@@ -60,6 +60,7 @@ function bench {
         "cw"   = "bench-dev-thanush"
         "devr" = "bench-dev-thanush"
         "stag" = "bench-dev-stag"
+        "jana" = "bench-dev-jana"
     }
 
     # Aliases that sudo to root after connecting (also via: -u root)
@@ -105,6 +106,7 @@ function bench {
         Write-Host "  cw   -> bench-dev-thanush  ($(Get-HostIP 'bench-dev-thanush'))" -ForegroundColor Cyan
         Write-Host "  devr -> bench-dev-thanush  ($(Get-HostIP 'bench-dev-thanush')) [sudo root]" -ForegroundColor Cyan
         Write-Host "  stag -> bench-dev-stag     ($(Get-HostIP 'bench-dev-stag'))" -ForegroundColor Cyan
+        Write-Host "  jana -> bench-dev-jana     ($(Get-HostIP 'bench-dev-jana'))" -ForegroundColor Cyan
         Write-Host "`nUsage:" -ForegroundColor Yellow
         Write-Host "  bench <alias>              Show current IP" -ForegroundColor White
         Write-Host "  bench <alias> -c           Connect to bench" -ForegroundColor White
@@ -308,6 +310,7 @@ function xcp {
     $benchServers = @{
         "sf" = "sf_bench"; "dev" = "bench-dev-thanush"
         "cw" = "bench-dev-thanush"; "stag" = "bench-dev-stag"
+        "jana" = "bench-dev-jana"
     }
 
     # No arguments - show help
@@ -319,6 +322,7 @@ function xcp {
         Write-Host "  bench-sf    SF Bench server" -ForegroundColor Cyan
         Write-Host "  bench-cw    CW Dev Bench" -ForegroundColor Cyan
         Write-Host "  bench-stag  Staging Bench" -ForegroundColor Cyan
+        Write-Host "  bench-jana  jananthini.shuresh's bench box" -ForegroundColor Cyan
         Write-Host "`nUsage (Download - default):" -ForegroundColor Yellow
         Write-Host "  xcp -server <srv> -src <remote> -des <local> [-u P|U] [-r] [-v]" -ForegroundColor White
         Write-Host "`nUsage (Upload):" -ForegroundColor Yellow
@@ -430,6 +434,7 @@ function xrsync {
     $benchServers = @{
         "sf" = "sf_bench"; "dev" = "bench-dev-thanush"
         "cw" = "bench-dev-thanush"; "stag" = "bench-dev-stag"
+        "jana" = "bench-dev-jana"
     }
 
     # No arguments - show help
@@ -441,6 +446,7 @@ function xrsync {
         Write-Host "  bench-sf    SF Bench server" -ForegroundColor Cyan
         Write-Host "  bench-cw    CW Dev Bench" -ForegroundColor Cyan
         Write-Host "  bench-stag  Staging Bench" -ForegroundColor Cyan
+        Write-Host "  bench-jana  jananthini.shuresh's bench box" -ForegroundColor Cyan
         Write-Host "`nUsage (Download - default):" -ForegroundColor Yellow
         Write-Host "  xrsync -server <srv> -src <remote> -des <local> [-u P|U] [-v] [-del] [-dry]" -ForegroundColor White
         Write-Host "`nUsage (Upload):" -ForegroundColor Yellow
