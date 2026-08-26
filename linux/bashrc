@@ -27,17 +27,43 @@ _shellrc_machine() {
     fi
 }
 
-# The SSH config this machine's helpers read AND write. Must be the per-machine
-# repo file - ~/.ssh/config is only an Include stub, so writing there silently
-# corrupts the stub and loses the edit.
+# This machine's SSH config directory in the repo. The index file is $dir/config
+# (Include lines only) and the real Host blocks live in $dir/conf.d/*.config.
+# Must be the per-machine repo tree - ~/.ssh/config is only an Include stub, so
+# writing there silently corrupts the stub and loses the edit.
+_shellrc_ssh_config_dir() {
+    echo "$HOME/shellrc/ssh/linux/$(_shellrc_machine)"
+}
+
+# Display only: what these helpers consider "the config" for this machine.
 _shellrc_ssh_config() {
-    local repo
-    repo="$HOME/shellrc/ssh/linux/$(_shellrc_machine)/config"
-    if [[ -f "$repo" ]]; then
-        echo "$repo"
+    local dir
+    dir="$(_shellrc_ssh_config_dir)"
+    if [[ -f "$dir/config" ]]; then
+        echo "$dir/config"
     else
         echo "$HOME/.ssh/config"
     fi
+}
+
+# Which file actually DEFINES this host. The index config holds only Include
+# lines, so a HostName rewrite aimed at it matches no block, rewrites nothing
+# and still exits 0 - the edit vanishes with no error. Resolve to the conf.d
+# file that owns the block instead, and fail loudly when no file does.
+_shellrc_host_file() {
+    local host_name="$1" dir f
+    dir="$(_shellrc_ssh_config_dir)"
+    for f in "$dir"/conf.d/*.config "$dir/config" "$HOME/.ssh/config"; do
+        [[ -f "$f" ]] || continue
+        if awk -v h="$host_name" '
+            $1 == "Host" { for (i = 2; i <= NF; i++) if ($i == h) { found = 1; exit } }
+            END { exit !found }
+        ' "$f"; then
+            echo "$f"
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Exact-match host lookup. Deliberately NOT grep/sed on "Host $name": that
@@ -45,8 +71,7 @@ _shellrc_ssh_config() {
 # and has already clobbered a live host entry on this box.
 _shellrc_get_host_ip() {
     local host_name="$1" cfg
-    cfg="$(_shellrc_ssh_config)"
-    [[ -f "$cfg" ]] || { echo "not found"; return; }
+    cfg="$(_shellrc_host_file "$host_name")" || { echo "not found"; return; }
     local ip
     ip=$(awk -v h="$host_name" '
         $1 == "Host" { inblk = 0; for (i = 2; i <= NF; i++) if ($i == h) inblk = 1; next }
@@ -58,8 +83,10 @@ _shellrc_get_host_ip() {
 # Rewrites exactly one HostName line, in the matching block only.
 _shellrc_set_host_ip() {
     local host_name="$1" ip="$2" cfg tmp
-    cfg="$(_shellrc_ssh_config)"
-    [[ -f "$cfg" ]] || { echo -e "${RED}SSH config not found: $cfg${NC}"; return 1; }
+    if ! cfg="$(_shellrc_host_file "$host_name")"; then
+        echo -e "${RED}Host '$host_name' is not defined under $(_shellrc_ssh_config_dir)${NC}" >&2
+        return 1
+    fi
     tmp="$(mktemp)" || return 1
     awk -v h="$host_name" -v ip="$ip" '
         $1 == "Host" { inblk = 0; for (i = 2; i <= NF; i++) if ($i == h) inblk = 1 }

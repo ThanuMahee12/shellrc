@@ -12,7 +12,9 @@
 *.sh   text eol=lf
 
 # SSH config: LF (works on Windows OpenSSH too)
+# Both the per-machine index file and the split conf.d/*.config parts.
 ssh/**/config text eol=lf
+ssh/**/*.config text eol=lf
 
 # Bash helpers (extensionless, so *.sh above does not catch it)
 linux/bashrc text eol=lf

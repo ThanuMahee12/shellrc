@@ -28,7 +28,14 @@ shellrc/
 │   │       └── config                      # THE real SSH config for that PC (edit here)
 │   └── linux/
 │       └── <LABEL>/                        # per-machine (e.g. bench-dev)
-│           └── config                      # THE real SSH config for that box (edit here)
+│           ├── config                      # INDEX ONLY — Include lines, no hosts
+│           └── conf.d/                     # THE real host blocks (edit here)
+│               ├── 10-github.config
+│               ├── 11-gitlab.config
+│               ├── 20-jump.config          # sf_jump (ProxyJump target)
+│               ├── 30-bench.config         # hosts `bench` rewrites IPs for
+│               ├── 40-alchmy.config
+│               └── 50-extra.config
 ├── .claude/
 │   ├── agents/                             # repo-scoped subagents (validators, porter)
 │   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
@@ -117,6 +124,12 @@ port a helper across.
   block with its own `HostName` line**. Don't group those onto multi-host `Host` lines.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
+- **The IP-rewrite helpers must target the file that OWNS the host.**
+  `_shellrc_host_file` resolves a host name to the `conf.d/*.config` file
+  defining it; `_shellrc_get_host_ip` / `_shellrc_set_host_ip` go through it.
+  Do not point them back at `_shellrc_ssh_config` (the index): the awk rewrite
+  would match no `Host` block, change no line and still exit 0, so
+  `bench sf <ip>` would silently discard the update.
 - **Never match SSH hosts by substring.** `grep "Host $name"` and
   `sed "/Host $name/,/HostName/"` also match longer names — `sf_bench` hits
   `sf_bench_svc_dshare_p` — and a `bench sf <ip>` built that way silently
@@ -151,6 +164,29 @@ On Linux the same model applies with `ssh/linux/<LABEL>/config`, wired by
 a generation ahead of the Windows one: it additionally defines `slidev`,
 `github.schonfeld.com`, and 15 `*_svcP`/`*_svcU` hosts carrying `RemoteCommand`
 (the model Windows dropped).
+
+### Linux: the config is SPLIT into conf.d/
+
+`ssh/linux/<LABEL>/config` is an **index only** — one `Include` line, zero Host
+blocks. The 42 host definitions live in `ssh/linux/<LABEL>/conf.d/*.config`,
+grouped by purpose (github / gitlab / jump / bench / alchmy / extra).
+
+- ✅ **Add or edit a host in the matching `conf.d/*.config` file.**
+- ❌ **Never put a Host block in the index `config`.** OpenSSH takes the *first*
+  value it sees per keyword, so anything below the `Include` can only override
+  what the parts already set.
+- Numeric prefixes fix include order — `Include` expands its glob lexically.
+  All included files share one namespace, so `ProxyJump sf_jump` in
+  `40-alchmy.config` resolves against `20-jump.config` regardless of file.
+- The Include path is **absolute and names the machine dir**
+  (`~/shellrc/ssh/linux/<LABEL>/conf.d/*.config`). `install.sh` rewrites that
+  label when it seeds a new machine — if you copy a machine dir by hand, fix
+  the Include line yourself or every host resolves from the other box.
+- Windows is **not** split yet; `ssh/windows/<PC>/config` is still one flat
+  file. Known divergence, not an oversight.
+- The Linux config still has **no `Host *` block** (Windows has one with
+  keepalives). Pre-existing divergence, deliberately untouched so the split
+  resolves byte-identically to the flat file it replaced.
 
 Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_bench`,
 `alchmy_ny5p01`–`09`, `slidev`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
@@ -259,9 +295,18 @@ powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 bash -n linux/bashrc
 bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
   declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
-# Every host in a config parses and resolves (never opens a connection)
-for h in $(grep -E "^Host " ssh/linux/*/config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
-  ssh -F ssh/linux/*/config -G "$h" >/dev/null || echo "FAIL $h"; done
+# Every host resolves THROUGH the index, so the Include is followed.
+# Inventory comes from conf.d/*.config; resolution goes through config.
+for m in ssh/linux/*/; do
+  for h in $(grep -hE "^Host " "$m"config "$m"conf.d/*.config 2>/dev/null \
+             | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
+    ssh -F "$m/config" -G "$h" >/dev/null || echo "FAIL $m $h"
+  done
+done
+# The bench helpers must resolve their managed hosts to a real conf.d file
+bash -c '. linux/bashrc >/dev/null 2>&1
+  for h in sf_bench bench-dev-thanush bench-dev-stag; do
+    echo "$h -> $(_shellrc_host_file "$h" || echo UNRESOLVED)"; done'
 ```
 
 When editing `install.sh`, test it against a throwaway `HOME` — never your real

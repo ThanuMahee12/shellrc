@@ -16,14 +16,22 @@ SSH config is **per-machine**, not shared:
 - `ssh/windows/<COMPUTERNAME>/config` — one folder per Windows PC
 - `ssh/linux/<label>/config` — one folder per Linux box, if present
 
+A machine's config may be **split**: `config` is then an index holding only
+`Include` lines and the Host blocks live in `<machine>/conf.d/*.config`. Always
+audit through the index with `ssh -F <machine>/config -G <host>` so the Include
+is followed; grep host *inventories* from `conf.d/*.config` as well as `config`,
+or a split machine looks like it has zero hosts.
+
 Shared hosts are intentionally duplicated across machines. Do **not** report
 that duplication as a bug; it is the chosen model. Configs drifting apart *is*
 worth reporting, because an IP fixed on one machine does not propagate.
 
 ## Procedure
 
-1. Find every config: `ssh/*/*/config`. Audit each separately and say which
-   file each finding belongs to.
+1. Find every config: `ssh/*/*/config` for resolution, plus
+   `ssh/*/*/conf.d/*.config` when collecting host inventories. Audit each
+   machine separately and say which file each finding belongs to — for a split
+   machine, name the `conf.d` part, not the index.
 
 2. **Parse + resolve every host.** Extract non-wildcard names from `^Host `
    lines (a `Host` line may list several), then for each:
@@ -39,10 +47,15 @@ worth reporting, because an IP fixed on one machine does not propagate.
    later block is silently dead) and duplicate `HostName` IPs across differently
    named hosts.
 
-4. **The `bench` IP regex.** `bench`'s `Get-HostIP`/`Set-HostIP` parse the
-   config with a regex, so its managed hosts — `sf_bench`, `bench-dev-thanush`,
+4. **The `bench` IP regex.** `bench`'s `Get-HostIP`/`Set-HostIP` (PowerShell)
+   and `_shellrc_get_host_ip`/`_shellrc_set_host_ip` (Bash) parse the config
+   text, so its managed hosts — `sf_bench`, `bench-dev-thanush`,
    `bench-dev-stag` — must each stay a standalone `Host` block with its own
-   `HostName` line. Verify by running the actual regex against the file:
+   `HostName` line. On a split machine also confirm `_shellrc_host_file`
+   resolves each of them to a real `conf.d` file: if it resolves to the index,
+   the rewrite matches nothing, changes no line and still exits 0 — the IP
+   update is silently lost. Verify by running the actual parser against the
+   file:
 
    `Host <name>\s*\n(?:(?!Host\s+\w).*?\n)*?\s*HostName\s+(\S+)`
 

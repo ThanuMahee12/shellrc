@@ -19,7 +19,9 @@ shellrc/
 │   └── bashrc                             # Bash functions (source of truth)
 ├── ssh/
 │   ├── windows/<PC-NAME>/config            # per-machine (e.g. SL-THANUMAHEE12)
-│   └── linux/<LABEL>/config                # per-machine (e.g. bench-dev)
+│   └── linux/<LABEL>/                      # per-machine (e.g. bench-dev)
+│       ├── config                          #   index only — Include lines
+│       └── conf.d/*.config                 #   the real host blocks
 ├── .claude/                               # repo agents + /check-shellrc skill
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
@@ -67,7 +69,9 @@ git commit -m "tweak: <what changed>"
 git push
 ```
 
-On Linux, edit `linux/bashrc` or `ssh/linux/<LABEL>/config` and reload with
+On Linux, edit `linux/bashrc` or a part file under
+`ssh/linux/<LABEL>/conf.d/` (the machine's `config` is just `Include` lines —
+add hosts to the matching part, never to the index) and reload with
 `. ~/.bashrc`.
 
 To pull updates on another machine: `git pull` (then restart your shell).

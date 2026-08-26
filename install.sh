@@ -43,11 +43,31 @@ PC_DIR="$REPO/ssh/linux/$LABEL"
 REPO_SSH="$PC_DIR/config"
 if [[ ! -f "$REPO_SSH" ]]; then
     mkdir -p "$PC_DIR"
-    TEMPLATE="$(find "$REPO/ssh/linux" -mindepth 2 -maxdepth 2 -name config -type f 2>/dev/null | head -n1 || true)"
-    if [[ -n "$TEMPLATE" ]]; then
-        cp "$TEMPLATE" "$REPO_SSH"
-        echo "Seeded new per-machine ssh config for '$LABEL' from: $TEMPLATE"
-        echo "  Review it, then commit:  git add ssh/linux/$LABEL/config"
+    # Seed from another machine's directory. Copy the whole tree, not just the
+    # index file: the real Host blocks live in conf.d/*.config, and an index
+    # whose Include target does not exist resolves to zero hosts.
+    TEMPLATE_DIR=""
+    for d in "$REPO"/ssh/linux/*/; do
+        d="${d%/}"
+        [[ -f "$d/config" ]] || continue
+        [[ "$(basename "$d")" == "$LABEL" ]] && continue
+        TEMPLATE_DIR="$d"
+        break
+    done
+    if [[ -n "$TEMPLATE_DIR" ]]; then
+        SRC_LABEL="$(basename "$TEMPLATE_DIR")"
+        cp "$TEMPLATE_DIR/config" "$REPO_SSH"
+        if [[ -d "$TEMPLATE_DIR/conf.d" ]]; then
+            mkdir -p "$PC_DIR/conf.d"
+            cp "$TEMPLATE_DIR"/conf.d/*.config "$PC_DIR/conf.d/"
+        fi
+        # The index Include is an absolute path naming the SOURCE machine dir.
+        # Repoint it at this machine, or every host would resolve from the other
+        # box's conf.d. Escape regex metachars a label may legally contain.
+        SRC_RE="$(printf '%s' "$SRC_LABEL" | sed 's/[.[\*^$\\]/\\&/g')"
+        sed -i "s|ssh/linux/$SRC_RE/|ssh/linux/$LABEL/|g" "$REPO_SSH"
+        echo "Seeded new per-machine ssh config for '$LABEL' from: $TEMPLATE_DIR"
+        echo "  Review it, then commit:  git add ssh/linux/$LABEL"
     else
         printf '# SSH config for %s\n' "$LABEL" > "$REPO_SSH"
         echo "Created empty per-machine ssh config for '$LABEL'."
