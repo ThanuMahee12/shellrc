@@ -314,15 +314,20 @@ powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 bash -n linux/bashrc
 bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
   declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
+# Host list. The alchemy hosts are defined by WILDCARD blocks, so grepping
+# "^Host " finds only 18 names and would silently skip 27 - enumerate those.
+hosts() {
+  grep -hE "^Host " ssh/shared/*/*.config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'
+  for n in 1 2 3 4 5 6 7 8 9; do
+    printf 'alchmy_ny5p0%s\nalchmy_ny5p0%s_svcP\nalchmy_ny5p0%s_svcU\n' "$n" "$n" "$n"
+  done
+}
 # Every host resolves through this machine's final config (follows the Includes)
 for m in ssh/linux/*/config ssh/windows/*/config; do
-  for h in $(grep -hE "^Host " ssh/shared/*/*.config \
-             | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
-    ssh -F "$m" -G "$h" >/dev/null || echo "FAIL $m $h"
-  done
+  for h in $(hosts); do ssh -F "$m" -G "$h" >/dev/null || echo "FAIL $m $h"; done
 done
 # Both machines must resolve every host IDENTICALLY - that is the whole point
-for h in $(grep -hE "^Host " ssh/shared/*/*.config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
+for h in $(hosts); do
   diff -q <(ssh -F ssh/linux/*/config -G "$h" | sort) \
           <(ssh -F ssh/windows/*/config -G "$h" | sort) >/dev/null || echo "DRIFT $h"
 done

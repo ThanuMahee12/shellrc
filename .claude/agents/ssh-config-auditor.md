@@ -44,6 +44,20 @@ override is shadowing a shared host.
    (`ssh/*/*/config`). Name the shared file a finding belongs to, never the
    machine's Include-only config.
 
+   **Wildcard-defined hosts do not appear in a `^Host ` grep.**
+   `alchemy.config` declares each server as `Host alchmy_ny5p0N*` and the
+   service accounts as `Host alchmy_ny5p*_svcP|U`, so a plain grep yields 18
+   names and silently skips 27. Enumerate them:
+
+   ```bash
+   for n in 1 2 3 4 5 6 7 8 9; do
+     echo "alchmy_ny5p0$n alchmy_ny5p0${n}_svcP alchmy_ny5p0${n}_svcU"
+   done
+   ```
+
+   Say the enumerated count in your report. Never report "all hosts pass" off a
+   grep-only inventory.
+
 2. **Parse + resolve every host.** Extract non-wildcard names from `^Host `
    lines (a `Host` line may list several), then for each:
 
@@ -57,6 +71,11 @@ override is shadowing a shared host.
 3. **Duplicates.** Duplicate `Host` blocks (first match wins in OpenSSH, so a
    later block is silently dead) and duplicate `HostName` IPs across differently
    named hosts.
+
+   In `alchemy.config` each IP must appear **exactly once**: the per-server
+   wildcard carries it and the `_svcP`/`_svcU` blocks inherit it. A second copy
+   of an alchemy IP means someone re-expanded a block and reintroduced the drift
+   risk the wildcard form exists to prevent.
 
 4. **The `bench` IP rewrite.** `Get-HostFile`/`Set-HostIP` (PowerShell) and
    `_shellrc_host_file`/`_shellrc_set_host_ip` (Bash) parse the final config's
