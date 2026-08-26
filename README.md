@@ -18,10 +18,11 @@ shellrc/
 ├── linux/
 │   └── bashrc                             # Bash functions (source of truth)
 ├── ssh/
-│   ├── windows/<PC-NAME>/config            # per-machine (e.g. SL-THANUMAHEE12)
-│   └── linux/<LABEL>/                      # per-machine (e.g. bench-dev)
-│       ├── config                          #   index only — Include lines
-│       └── conf.d/*.config                 #   the real host blocks
+│   ├── shared/work/*.config                # host definitions — ALL machines
+│   ├── shared/thanujan/*.config             # personal github / gitlab
+│   ├── local/*.config                      # per-device overrides (git-ignored)
+│   ├── windows/<PC-NAME>/config            # final config: Include lines only
+│   └── linux/<LABEL>/config                # final config: Include lines only
 ├── .claude/                               # repo agents + /check-shellrc skill
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
@@ -69,9 +70,9 @@ git commit -m "tweak: <what changed>"
 git push
 ```
 
-On Linux, edit `linux/bashrc` or a part file under
-`ssh/linux/<LABEL>/conf.d/` (the machine's `config` is just `Include` lines —
-add hosts to the matching part, never to the index) and reload with
+On Linux, edit `linux/bashrc` or a host file under `ssh/shared/` (each
+machine's own `config` is just `Include` lines — add hosts to the matching
+shared file, never to that) and reload with
 `. ~/.bashrc`.
 
 To pull updates on another machine: `git pull` (then restart your shell).
@@ -85,5 +86,5 @@ secrets, wrong line endings, syntax errors, and unresolvable SSH hosts.
 - `git pull` before editing; `git commit` + `git push` after. Git is both the sync and the backup.
 - **Keys are not in the repo.** Copy them to `~/.ssh/` on each device manually: `id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`.
 - **Machine-specific settings** go in `windows/local.ps1` or `linux/local.sh` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
-- **Linux machine label** lives in `~/.shellrc-machine` (git-ignored), written by `install.sh`. It keys the per-machine SSH config dir and is deliberately not the hostname, which on EC2 changes with the instance's IP.
-- **SSH config is per machine:** each box has its own `ssh/windows/<PC-NAME>/config` or `ssh/linux/<LABEL>/config`. Both installers seed a new machine's folder from an existing one. A server-IP change made on one machine won't auto-apply to others — update each machine's config (or copy the file across).
+- **Linux machine label** lives in `~/.shellrc-machine` (git-ignored), written by `install.sh`. It keys the machine's final SSH config dir and is deliberately not the hostname, which on EC2 changes with the instance's IP.
+- **SSH hosts are shared:** every machine reads the same `ssh/shared/**/*.config`, so a server-IP change reaches your other boxes on their next `git pull`. Only the Include-only `ssh/<platform>/<machine>/config` is per machine, and both installers generate it. Anything that must differ on one device goes in `ssh/local/*.config` (git-ignored).

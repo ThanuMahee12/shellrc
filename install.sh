@@ -43,31 +43,24 @@ PC_DIR="$REPO/ssh/linux/$LABEL"
 REPO_SSH="$PC_DIR/config"
 if [[ ! -f "$REPO_SSH" ]]; then
     mkdir -p "$PC_DIR"
-    # Seed from another machine's directory. Copy the whole tree, not just the
-    # index file: the real Host blocks live in conf.d/*.config, and an index
-    # whose Include target does not exist resolves to zero hosts.
-    TEMPLATE_DIR=""
-    for d in "$REPO"/ssh/linux/*/; do
+    # Seed from another machine's final config. That file is Include lines only,
+    # and every Include points at ~/shellrc/ssh/shared/... - no machine label in
+    # any path - so a plain copy is correct for any box. Only the header comment
+    # names the machine, so that is all we rewrite.
+    TEMPLATE=""
+    for d in "$REPO"/ssh/linux/*/ "$REPO"/ssh/windows/*/; do
         d="${d%/}"
         [[ -f "$d/config" ]] || continue
         [[ "$(basename "$d")" == "$LABEL" ]] && continue
-        TEMPLATE_DIR="$d"
+        TEMPLATE="$d/config"
         break
     done
-    if [[ -n "$TEMPLATE_DIR" ]]; then
-        SRC_LABEL="$(basename "$TEMPLATE_DIR")"
-        cp "$TEMPLATE_DIR/config" "$REPO_SSH"
-        if [[ -d "$TEMPLATE_DIR/conf.d" ]]; then
-            mkdir -p "$PC_DIR/conf.d"
-            cp "$TEMPLATE_DIR"/conf.d/*.config "$PC_DIR/conf.d/"
-        fi
-        # The index Include is an absolute path naming the SOURCE machine dir.
-        # Repoint it at this machine, or every host would resolve from the other
-        # box's conf.d. Escape regex metachars a label may legally contain.
-        SRC_RE="$(printf '%s' "$SRC_LABEL" | sed 's/[.[\*^$\\]/\\&/g')"
-        sed -i "s|ssh/linux/$SRC_RE/|ssh/linux/$LABEL/|g" "$REPO_SSH"
-        echo "Seeded new per-machine ssh config for '$LABEL' from: $TEMPLATE_DIR"
-        echo "  Review it, then commit:  git add ssh/linux/$LABEL"
+    if [[ -n "$TEMPLATE" ]]; then
+        sed "s|^# FINAL SSH CONFIG - machine: .*|# FINAL SSH CONFIG - machine: $LABEL|" \
+            "$TEMPLATE" > "$REPO_SSH"
+        echo "Seeded final ssh config for '$LABEL' from: $TEMPLATE"
+        echo "  Hosts come from ssh/shared/ - nothing else to copy."
+        echo "  Commit it:  git add ssh/linux/$LABEL/config"
     else
         printf '# SSH config for %s\n' "$LABEL" > "$REPO_SSH"
         echo "Created empty per-machine ssh config for '$LABEL'."

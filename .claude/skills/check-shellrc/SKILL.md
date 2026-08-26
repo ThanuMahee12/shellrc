@@ -46,14 +46,14 @@ so a leak needs more than a follow-up commit to remove.
 
 ## 2. Line endings
 
-`.gitattributes` pins `*.ps1` to CRLF and `ssh/**/config`, `ssh/**/*.config`,
-`*.sh`, `linux/bashrc` to LF. Mixed endings break the profile on Windows and `Include` on both.
+`.gitattributes` pins `*.ps1` to CRLF and `ssh/**/config`, `ssh/**/*.config`
+(the shared host files), `*.sh`, `linux/bashrc` to LF. Mixed endings break the profile on Windows and `Include` on both.
 
 ```bash
 for f in $(git ls-files); do
   case "$f" in
     *.ps1) want=CRLF ;;
-    ssh/*/*/config|ssh/*/*/conf.d/*.config|*.sh|linux/bashrc) want=LF ;;
+    ssh/*/*/config|ssh/shared/*/*.config|*.sh|linux/bashrc) want=LF ;;
     *) continue ;;
   esac
   crlf=$(cat -A "$f" | grep -c '\^M\$'); total=$(wc -l < "$f")

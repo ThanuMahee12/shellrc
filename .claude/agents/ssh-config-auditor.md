@@ -11,27 +11,38 @@ connection, so every check here is safe to run offline.
 
 ## Layout you are auditing
 
-SSH config is **per-machine**, not shared:
+SSH host definitions are **shared across every machine**; only the final config
+is per-machine:
 
-- `ssh/windows/<COMPUTERNAME>/config` — one folder per Windows PC
-- `ssh/linux/<label>/config` — one folder per Linux box, if present
+- `ssh/shared/work/*.config` — hosts every machine needs
+- `ssh/shared/thanujan/*.config` — personal identities
+- `ssh/local/*.config` — per-device overrides, git-ignored, may be absent
+- `ssh/<platform>/<machine>/config` — the FINAL config: **Include lines only**,
+  zero Host blocks
 
-A machine's config may be **split**: `config` is then an index holding only
-`Include` lines and the Host blocks live in `<machine>/conf.d/*.config`. Always
-audit through the index with `ssh -F <machine>/config -G <host>` so the Include
-is followed; grep host *inventories* from `conf.d/*.config` as well as `config`,
-or a split machine looks like it has zero hosts.
+Two consequences for auditing:
 
-Shared hosts are intentionally duplicated across machines. Do **not** report
-that duplication as a bug; it is the chosen model. Configs drifting apart *is*
-worth reporting, because an IP fixed on one machine does not propagate.
+- **Resolve through the final config** (`ssh -F <machine>/config -G <host>`) so
+  the Includes are followed. Grep host *inventories* from `ssh/shared/*/*.config`
+  — a machine's own `config` has no hosts in it and will look empty.
+- **Include order is precedence.** OpenSSH takes the first value per keyword, so
+  an earlier Include beats a later one. `ssh/local/` is included first (it must
+  win) and `work/global.config` last (`Host *`, so anything can override it). An
+  override placed at the end of the chain silently does nothing.
+
+Because hosts are now shared, **cross-machine drift is no longer possible** for
+anything in `ssh/shared/` — do not report duplication between machines as a bug,
+there isn't any. Do check that both machines' final configs Include the same
+files, and that every host resolves **identically** on all of them; a difference
+means someone put a Host block where it doesn't belong, or a stale `ssh/local/`
+override is shadowing a shared host.
 
 ## Procedure
 
-1. Find every config: `ssh/*/*/config` for resolution, plus
-   `ssh/*/*/conf.d/*.config` when collecting host inventories. Audit each
-   machine separately and say which file each finding belongs to — for a split
-   machine, name the `conf.d` part, not the index.
+1. Inventory hosts from `ssh/shared/*/*.config` (plus `ssh/local/*.config` if
+   present). Resolve each through **every** machine's final config
+   (`ssh/*/*/config`). Name the shared file a finding belongs to, never the
+   machine's Include-only config.
 
 2. **Parse + resolve every host.** Extract non-wildcard names from `^Host `
    lines (a `Host` line may list several), then for each:
@@ -47,15 +58,16 @@ worth reporting, because an IP fixed on one machine does not propagate.
    later block is silently dead) and duplicate `HostName` IPs across differently
    named hosts.
 
-4. **The `bench` IP regex.** `bench`'s `Get-HostIP`/`Set-HostIP` (PowerShell)
-   and `_shellrc_get_host_ip`/`_shellrc_set_host_ip` (Bash) parse the config
-   text, so its managed hosts — `sf_bench`, `bench-dev-thanush`,
-   `bench-dev-stag` — must each stay a standalone `Host` block with its own
-   `HostName` line. On a split machine also confirm `_shellrc_host_file`
-   resolves each of them to a real `conf.d` file: if it resolves to the index,
-   the rewrite matches nothing, changes no line and still exits 0 — the IP
-   update is silently lost. Verify by running the actual parser against the
-   file:
+4. **The `bench` IP rewrite.** `Get-HostFile`/`Set-HostIP` (PowerShell) and
+   `_shellrc_host_file`/`_shellrc_set_host_ip` (Bash) parse the final config's
+   Include lines in order and edit the first file defining the host. Its managed
+   hosts — `sf_bench`, `bench-dev-thanush`, `bench-dev-stag` — must each stay a
+   standalone `Host` block with its own `HostName` line in
+   `ssh/shared/work/bench.config`. Confirm `_shellrc_host_file` resolves each to
+   a real shared file: resolved to the machine's own config the rewrite matches
+   nothing, changes no line and still exits 0 — the update is silently lost.
+   Resolved to a file that `ssh/local/` shadows, the edit lands somewhere ssh
+   ignores. Verify by running the actual parser:
 
    `Host <name>\s*\n(?:(?!Host\s+\w).*?\n)*?\s*HostName\s+(\S+)`
 

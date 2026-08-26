@@ -40,16 +40,22 @@ $pc    = $env:COMPUTERNAME
 $pcDir = Join-Path $PSScriptRoot "ssh\windows\$pc"
 $repoSshConfig = Join-Path $pcDir 'config'
 
-# New machine? Seed its config from an existing PC's config (full per-PC model).
+# New machine? Seed its FINAL config from any existing machine's. That file is
+# Include lines only, and every Include points at ~/shellrc/ssh/shared/... with
+# no machine label in any path, so a plain copy is correct for any box. Only the
+# header comment names the machine, so that is all we rewrite.
 if (-not (Test-Path $repoSshConfig)) {
     New-Item -ItemType Directory -Force -Path $pcDir | Out-Null
-    $template = Get-ChildItem (Join-Path $PSScriptRoot 'ssh\windows') -Directory -ErrorAction SilentlyContinue |
+    $template = @('ssh\windows','ssh\linux') |
+        ForEach-Object { Get-ChildItem (Join-Path $PSScriptRoot $_) -Directory -ErrorAction SilentlyContinue } |
         ForEach-Object { Join-Path $_.FullName 'config' } |
         Where-Object { Test-Path $_ } | Select-Object -First 1
     if ($template) {
-        Copy-Item $template $repoSshConfig
-        Write-Host "Seeded new per-PC ssh config for '$pc' from: $template" -ForegroundColor Yellow
-        Write-Host "  Review it, then commit:  git add ssh/windows/$pc/config" -ForegroundColor Yellow
+        (Get-Content $template) -replace '^# FINAL SSH CONFIG - machine: .*', "# FINAL SSH CONFIG - machine: $pc" |
+            Set-Content $repoSshConfig -Encoding ascii
+        Write-Host "Seeded final ssh config for '$pc' from: $template" -ForegroundColor Yellow
+        Write-Host "  Hosts come from ssh/shared/ - nothing else to copy." -ForegroundColor Yellow
+        Write-Host "  Commit it:  git add ssh/windows/$pc/config" -ForegroundColor Yellow
     } else {
         Set-Content $repoSshConfig "# SSH config for $pc`r`n" -Encoding ascii
         Write-Host "Created empty per-PC ssh config for '$pc'." -ForegroundColor Yellow

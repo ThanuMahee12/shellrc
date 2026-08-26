@@ -9,11 +9,43 @@ function bench {
         [string]$u  # User account (optional, for root access)
     )
 
-    # SSH config lives in the shellrc repo, per-PC (~/.ssh/config just Includes it).
+    # This PC's FINAL ssh config: Include lines only. The host blocks live in
+    # the shared files it pulls in (ssh\shared\...), so we must resolve those.
     # Fall back to ~/.ssh/config if this machine's repo copy is not present.
     $sshConfig = "$env:USERPROFILE\shellrc\ssh\windows\$env:COMPUTERNAME\config"
     if (-not (Test-Path $sshConfig)) { $sshConfig = "$env:USERPROFILE\.ssh\config" }
-    $content = Get-Content $sshConfig -Raw
+
+    # Files ssh actually consults, in PRECEDENCE order. Parsed from the Include
+    # lines rather than hardcoded, so it cannot drift from the config. OpenSSH
+    # takes the FIRST value per keyword, so the first file defining a host is the
+    # one in effect - and therefore the only correct one to rewrite.
+    $script:includeFiles = @()
+    foreach ($line in (Get-Content $sshConfig)) {
+        if ($line -match '^\s*[Ii]nclude\s+(\S+)') {
+            $pat = $Matches[1]
+            $pat = $pat -replace '^~', $env:USERPROFILE
+            $pat = $pat -replace '/', '\'
+            $found = Get-ChildItem -Path $pat -File -ErrorAction SilentlyContinue
+            foreach ($ff in $found) { $script:includeFiles += $ff.FullName }
+        }
+    }
+    # No Include lines (flat legacy config)? Then the config itself holds the hosts.
+    if ($script:includeFiles.Count -eq 0) { $script:includeFiles = @($sshConfig) }
+
+    # First included file that defines an EXACT Host name. Word-boundary guarded
+    # so sf_bench never matches sf_bench_svc_dshare_p, and the alchmy_ny5p*
+    # wildcard block is never what gets rewritten.
+    function Get-HostFile($hostName) {
+        foreach ($f in $script:includeFiles) {
+            foreach ($line in (Get-Content $f)) {
+                if ($line -match '^Host\s+(.+)$') {
+                    $names = $Matches[1].Trim() -split '\s+'
+                    if ($names -contains $hostName) { return $f }
+                }
+            }
+        }
+        return $null
+    }
 
     # Define bench servers: alias -> ssh host name
     $benches = @{
@@ -27,18 +59,35 @@ function bench {
     # Aliases that sudo to root after connecting (also via: -u root)
     $rootAliases = @("devr")
 
-    # Helper to get IP from SSH config
+    # Helper to get IP from the file that actually defines the host
     function Get-HostIP($hostName) {
-        if ($content -match "(?s)Host $hostName\s*\n(?:(?!Host\s+\w).*?\n)*?\s*HostName\s+(\S+)") {
+        $f = Get-HostFile $hostName
+        if (-not $f) { return "not found" }
+        $esc = [regex]::Escape($hostName)
+        $txt = Get-Content $f -Raw
+        if ($txt -match "(?s)Host $esc\s*\n(?:(?!Host\s+\S).*?\n)*?\s*[Hh]ost[Nn]ame\s+(\S+)") {
             return $Matches[1]
         }
         return "not found"
     }
 
-    # Helper to update IP in SSH config
+    # Helper to update IP, in the ONE file that owns the host. Rewriting the
+    # final config instead would match nothing and lose the edit silently.
     function Set-HostIP($hostName, $ip) {
-        $script:content = $content -replace "(Host $hostName\s*\n(?:(?!Host\s+\w).*?\n)*?\s*HostName\s+)\S+", "`${1}$ip"
-        Set-Content $sshConfig -Value $script:content -NoNewline
+        $f = Get-HostFile $hostName
+        if (-not $f) {
+            Write-Host "Host '$hostName' is not defined in any included config" -ForegroundColor Red
+            return
+        }
+        $esc = [regex]::Escape($hostName)
+        $txt = Get-Content $f -Raw
+        $new = $txt -replace "(Host $esc\s*\n(?:(?!Host\s+\S).*?\n)*?\s*[Hh]ost[Nn]ame\s+)\S+", "`${1}$ip"
+        if ($new -eq $txt) {
+            Write-Host "No HostName line found for '$hostName' in $f" -ForegroundColor Red
+            return
+        }
+        Set-Content $f -Value $new -NoNewline
+        Write-Host "  (updated $f)" -ForegroundColor DarkGray
     }
 
     # No arguments - show available benches

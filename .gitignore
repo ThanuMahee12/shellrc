@@ -39,3 +39,6 @@ _*.txt
 _capture.ps1
 Thumbs.db
 .DS_Store
+
+# Per-device SSH overrides (the README is tracked, the configs are not)
+ssh/local/*.config

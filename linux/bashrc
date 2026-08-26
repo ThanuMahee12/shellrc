@@ -27,15 +27,15 @@ _shellrc_machine() {
     fi
 }
 
-# This machine's SSH config directory in the repo. The index file is $dir/config
-# (Include lines only) and the real Host blocks live in $dir/conf.d/*.config.
-# Must be the per-machine repo tree - ~/.ssh/config is only an Include stub, so
-# writing there silently corrupts the stub and loses the edit.
+# This machine's SSH config directory in the repo. It holds the FINAL config -
+# Include lines only; the host definitions themselves are shared, under
+# ~/shellrc/ssh/shared/. Must be the repo tree, not ~/.ssh/config: that is only
+# an Include stub, so writing there corrupts the stub and loses the edit.
 _shellrc_ssh_config_dir() {
     echo "$HOME/shellrc/ssh/linux/$(_shellrc_machine)"
 }
 
-# Display only: what these helpers consider "the config" for this machine.
+# This machine's final config - the entry point ~/.ssh/config includes.
 _shellrc_ssh_config() {
     local dir
     dir="$(_shellrc_ssh_config_dir)"
@@ -46,15 +46,33 @@ _shellrc_ssh_config() {
     fi
 }
 
-# Which file actually DEFINES this host. The index config holds only Include
+# The files ssh actually consults, in PRECEDENCE order. Parsed out of the final
+# config's Include lines rather than hardcoded, so this cannot drift from the
+# config. Order matters: OpenSSH takes the first value it sees per keyword, so
+# the first file listing a host is the one whose HostName is in effect.
+_shellrc_ssh_include_files() {
+    local final pat f
+    final="$(_shellrc_ssh_config)"
+    [[ -f "$final" ]] || return 0
+    while read -r pat; do
+        pat="${pat/#\~/$HOME}"
+        # Unquoted on purpose: these are globs and must expand. A glob that
+        # matches nothing stays literal and is dropped by the -f test.
+        for f in $pat; do
+            [[ -f "$f" ]] && printf '%s\n' "$f"
+        done
+    done < <(awk 'tolower($1) == "include" { print $2 }' "$final")
+}
+
+# Which file actually DEFINES this host. The final config holds only Include
 # lines, so a HostName rewrite aimed at it matches no block, rewrites nothing
-# and still exits 0 - the edit vanishes with no error. Resolve to the conf.d
-# file that owns the block instead, and fail loudly when no file does.
+# and still exits 0 - the edit vanishes with no error. Resolve to the first
+# included file that owns the block (first == the one ssh honours), and fail
+# loudly when none does. Exact names only: the `Host alchmy_ny5p*` wildcard
+# must never be what we rewrite.
 _shellrc_host_file() {
-    local host_name="$1" dir f
-    dir="$(_shellrc_ssh_config_dir)"
-    for f in "$dir"/conf.d/*.config "$dir/config" "$HOME/.ssh/config"; do
-        [[ -f "$f" ]] || continue
+    local host_name="$1" f
+    while read -r f; do
         if awk -v h="$host_name" '
             $1 == "Host" { for (i = 2; i <= NF; i++) if ($i == h) { found = 1; exit } }
             END { exit !found }
@@ -62,7 +80,7 @@ _shellrc_host_file() {
             echo "$f"
             return 0
         fi
-    done
+    done < <(_shellrc_ssh_include_files)
     return 1
 }
 
@@ -75,7 +93,7 @@ _shellrc_get_host_ip() {
     local ip
     ip=$(awk -v h="$host_name" '
         $1 == "Host" { inblk = 0; for (i = 2; i <= NF; i++) if ($i == h) inblk = 1; next }
-        inblk && $1 == "HostName" { print $2; exit }
+        inblk && tolower($1) == "hostname" { print $2; exit }
     ' "$cfg")
     if [[ -n "$ip" ]]; then echo "$ip"; else echo "not found"; fi
 }
@@ -90,7 +108,7 @@ _shellrc_set_host_ip() {
     tmp="$(mktemp)" || return 1
     awk -v h="$host_name" -v ip="$ip" '
         $1 == "Host" { inblk = 0; for (i = 2; i <= NF; i++) if ($i == h) inblk = 1 }
-        inblk && $1 == "HostName" && !done { sub(/HostName[ \t]+.*/, "HostName " ip); done = 1 }
+        inblk && tolower($1) == "hostname" && !done { sub(/[Hh]ost[Nn]ame[ \t]+.*/, "HostName " ip); done = 1 }
         { print }
     ' "$cfg" > "$tmp" || { rm -f "$tmp"; return 1; }
     # cat-over preserves the original file's permissions and inode

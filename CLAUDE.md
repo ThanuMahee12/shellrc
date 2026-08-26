@@ -6,7 +6,7 @@ Guidance for Claude Code (and humans) working in this repo.
 
 `shellrc` — a personal **dotfiles** repo: shell configuration and command-line
 shortcuts, versioned in one place and shared across machines. Covers Windows
-PowerShell and Linux Bash, each with its own per-machine SSH config.
+PowerShell and Linux Bash, sharing one set of SSH host definitions.
 
 > 🔒 **PRIVATE REPO — keep it private.** It documents internal company
 > infrastructure (jump-host IPs, production server IPs, service-account names,
@@ -23,19 +23,22 @@ shellrc/
 │   ├── bashrc                             # THE real Bash helpers (edit here), shared
 │   └── local.sh                           # per-device overrides (git-ignored)
 ├── ssh/
-│   ├── windows/
-│   │   └── <PC-NAME>/                      # per-machine (e.g. SL-THANUMAHEE12)
-│   │       └── config                      # THE real SSH config for that PC (edit here)
-│   └── linux/
-│       └── <LABEL>/                        # per-machine (e.g. bench-dev)
-│           ├── config                      # INDEX ONLY — Include lines, no hosts
-│           └── conf.d/                     # THE real host blocks (edit here)
-│               ├── 10-github.config
-│               ├── 11-gitlab.config
-│               ├── 20-jump.config          # sf_jump (ProxyJump target)
-│               ├── 30-bench.config         # hosts `bench` rewrites IPs for
-│               ├── 40-alchmy.config
-│               └── 50-extra.config
+│   ├── shared/                             # THE host definitions — ALL machines
+│   │   ├── work/
+│   │   │   ├── global.config               # Host * keepalives
+│   │   │   ├── proxy.config                # sf_jump
+│   │   │   ├── bench.config                # hosts `bench` rewrites IPs for
+│   │   │   ├── alchemy.config              # alchmy_ny5p* + _svcP/_svcU + dev box
+│   │   │   ├── cwiq-pipe.config
+│   │   │   ├── sli.config                  # slidev, sliprod
+│   │   │   ├── misc.config                 # databricks, sandbox, migration
+│   │   │   └── github.config               # work remotes (via sf_jump)
+│   │   └── thanujan/
+│   │       ├── github.config               # personal github.com
+│   │       └── gitlab.config               # personal gitlab.com
+│   ├── local/                              # per-device overrides (git-ignored)
+│   ├── windows/<PC-NAME>/config            # FINAL config: Include lines only
+│   └── linux/<LABEL>/config                # FINAL config: Include lines only
 ├── .claude/
 │   ├── agents/                             # repo-scoped subagents (validators, porter)
 │   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
@@ -104,8 +107,8 @@ All six exist on both platforms. Known divergences, PowerShell side:
   connects to the right host).
 - `xcp`/`xrsync` accept only `alc1-6`; the Bash side accepts `alc1-9` plus
   `bench-dev`, `sli-dev` and `sli-prod`.
-- `sli dev` targets host `slidev`, which the Windows SSH config does not define
-  (the Linux config does).
+- `sli dev` targets host `slidev`. Both platforms define it now that the SSH
+  hosts are shared.
 - `xcp`/`xrsync` `-u P|U` build `*_svcP`/`*_svcU` hosts. Those carry
   `RemoteCommand`, which hijacks a transfer, so that path cannot work as written.
   The Bash side warns on stderr when you use it; PowerShell fails silently.
@@ -118,18 +121,25 @@ port a helper across.
   time by injecting `ssh -t <host> "sudo su - <account>"` — do NOT reintroduce
   per-user `Host` aliases (`*_svcP`, `*_svcU`, `*-root`). Those break `scp`/`rsync`
   because `RemoteCommand` overrides the transfer command.
-- `bench`'s `Get-HostIP` / `Set-HostIP` parse the per-PC repo config
-  (`ssh/windows/$env:COMPUTERNAME/config`) with a regex that needs each managed host
-  (`sf_bench`, `bench-dev-thanush`, `bench-dev-stag`) to stay a **standalone `Host`
-  block with its own `HostName` line**. Don't group those onto multi-host `Host` lines.
+- `bench`'s IP helpers need each managed host (`sf_bench`, `bench-dev-thanush`,
+  `bench-dev-stag`) to stay a **standalone `Host` block with its own `HostName`
+  line** in `ssh/shared/work/bench.config`. Don't group those onto multi-host
+  `Host` lines.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
-- **The IP-rewrite helpers must target the file that OWNS the host.**
-  `_shellrc_host_file` resolves a host name to the `conf.d/*.config` file
-  defining it; `_shellrc_get_host_ip` / `_shellrc_set_host_ip` go through it.
-  Do not point them back at `_shellrc_ssh_config` (the index): the awk rewrite
-  would match no `Host` block, change no line and still exit 0, so
-  `bench sf <ip>` would silently discard the update.
+- **The IP-rewrite helpers must target the file ssh actually HONOURS.** Both
+  platforms parse the final config's `Include` lines *in order* and pick the
+  first file defining the host — Bash `_shellrc_ssh_include_files` /
+  `_shellrc_host_file`, PowerShell `$script:includeFiles` / `Get-HostFile`.
+  Two failure modes this avoids: aimed at the final config the rewrite matches
+  no `Host` block, changes no line and still exits 0 (`bench sf <ip>` silently
+  discards the update); aimed at any file *containing* the host it may edit a
+  block that `ssh/local/` is shadowing, so the change appears to do nothing.
+  Never hardcode the file list — parse it from the Includes.
+- **`bench <alias> <ip>` now writes a SHARED file.** That is the win — one edit
+  propagates to every machine by git instead of drifting. It also widens the
+  blast radius: a wrong IP breaks every box, so commit and push promptly, and
+  pull before you edit.
 - **Never match SSH hosts by substring.** `grep "Host $name"` and
   `sed "/Host $name/,/HostName/"` also match longer names — `sf_bench` hits
   `sf_bench_svc_dshare_p` — and a `bench sf <ip>` built that way silently
@@ -139,59 +149,68 @@ port a helper across.
 - Bash helpers must survive `set -u`: use `"${1:-}"`, never a bare `"$1"`, for
   optional arguments.
 
-## SSH config (in repo, PER-PC)
+## SSH config (in repo, SHARED + per-machine final config)
 
-SSH config is **per-machine**: the real file is
-**`ssh/windows/<COMPUTERNAME>/config`** (this machine: `SL-THANUMAHEE12`). Each PC
-has its own full config folder — the shared hosts are intentionally duplicated per
-machine (chosen over a shared+override model for full isolation). The machine's
-`~/.ssh/config` is a stub: `Include ../shellrc/ssh/windows/<COMPUTERNAME>/config`
-(relative path resolves from `~/.ssh`). Symlinks weren't used — they require admin
-here; `Include` is the no-admin equivalent.
+**Host definitions are shared across every machine; only the *final config* is
+per-machine.** This reverses the repo's original model (full per-PC duplication)
+because that model drifted: `sf_bench` ended up on `10.74.234.196` on Windows and
+`10.74.235.229` on Linux, and Windows had `sf_bench_svc_dshare_p` pointing at a
+different box than `sf_bench` — same host, two service accounts, two IPs. One
+definition, shared, is now the source of truth.
 
-- ✅ **Edit `ssh/windows/<COMPUTERNAME>/config`** for the machine you're on.
-  `~/.ssh/config` stays the one-line Include stub — don't put hosts there.
-- `bench`'s `$sshConfig` uses `$env:COMPUTERNAME`, so `Get-HostIP` / `Set-HostIP`
-  read/update **this PC's** config (so `bench sf <newip>` edits the per-PC file —
-  commit it afterward). Because configs are per-PC, an IP change on one machine does
-  NOT propagate to others; update each machine's config (or copy the file over).
-- **New machine:** `install.ps1` detects `$env:COMPUTERNAME`; if that PC has no
-  folder yet, it seeds one by copying an existing PC's config as a starting point,
-  then you review + commit `ssh/windows/<NEWPC>/config`.
+```
+ssh/shared/work/*.config       hosts every machine needs
+ssh/shared/thanujan/*.config   personal identities (github.com, gitlab.com)
+ssh/local/*.config             per-device overrides, git-ignored, optional
+ssh/<platform>/<machine>/config  the FINAL config: Include lines ONLY
+```
 
-On Linux the same model applies with `ssh/linux/<LABEL>/config`, wired by
-`install.sh` as `Include ~/shellrc/ssh/linux/<LABEL>/config`. The Linux config is
-a generation ahead of the Windows one: it additionally defines `slidev`,
-`github.schonfeld.com`, and 15 `*_svcP`/`*_svcU` hosts carrying `RemoteCommand`
-(the model Windows dropped).
+- ✅ **Add or edit a host in the matching `ssh/shared/**/*.config` file.** That
+  is what reaches your other machines through git.
+- ❌ **Never put a Host block in a machine's `config`.** It holds Include lines
+  only. A host block there is invisible to `install.sh`'s seeding and to the
+  `bench` helpers.
+- The machine's `~/.ssh/config` is a stub that Includes its final config.
+  Symlinks weren't used — they need admin on Windows; `Include` is the no-admin
+  equivalent.
 
-### Linux: the config is SPLIT into conf.d/
+### Include order IS precedence — verified, not folklore
 
-`ssh/linux/<LABEL>/config` is an **index only** — one `Include` line, zero Host
-blocks. The 42 host definitions live in `ssh/linux/<LABEL>/conf.d/*.config`,
-grouped by purpose (github / gitlab / jump / bench / alchmy / extra).
+OpenSSH takes the **first** value it sees for each keyword. Tested on this repo:
+an override Included *first* wins (`9.9.9.9`); the same override Included *last*
+does nothing (`1.2.3.4`). So the final config's order is load-bearing:
 
-- ✅ **Add or edit a host in the matching `conf.d/*.config` file.**
-- ❌ **Never put a Host block in the index `config`.** OpenSSH takes the *first*
-  value it sees per keyword, so anything below the `Include` can only override
-  what the parts already set.
-- Numeric prefixes fix include order — `Include` expands its glob lexically.
-  All included files share one namespace, so `ProxyJump sf_jump` in
-  `40-alchmy.config` resolves against `20-jump.config` regardless of file.
-- The Include path is **absolute and names the machine dir**
-  (`~/shellrc/ssh/linux/<LABEL>/conf.d/*.config`). `install.sh` rewrites that
-  label when it seeds a new machine — if you copy a machine dir by hand, fix
-  the Include line yourself or every host resolves from the other box.
-- Windows is **not** split yet; `ssh/windows/<PC>/config` is still one flat
-  file. Known divergence, not an oversight.
-- The Linux config still has **no `Host *` block** (Windows has one with
-  keepalives). Pre-existing divergence, deliberately untouched so the split
-  resolves byte-identically to the flat file it replaced.
+1. `ssh/local/*.config` — per-device overrides, so they beat everything
+2. `ssh/shared/thanujan/*` — personal identities
+3. `ssh/shared/work/*` — work hosts (`proxy.config` early; it is the
+   `ProxyJump` target for most of them, though name resolution is
+   order-independent since all included files share one namespace)
+4. `ssh/shared/work/global.config` **last** — `Host *` defaults, so anything
+   above can still override them
 
-Key hosts: `sf_jump` (jump host), `bench-dev-thanush`, `bench-dev-stag`, `sf_bench`,
-`alchmy_ny5p01`–`09`, `slidev`, `sliprod`. Global keep-alives (`ServerAliveInterval`,
-`Compression`) are set via a top `Host *` block; Schonfeld hosts route through
-`ProxyJump sf_jump`.
+Missing Include targets and globs matching nothing are ignored without error
+(also verified), which is what makes `ssh/local/` genuinely optional.
+
+### Why the final config is machine-agnostic
+
+Every Include path is `~/shellrc/ssh/...` with **no machine label in it**, so the
+file is identical on every box apart from a header comment. Both installers seed
+a new machine by copying any existing machine's config and rewriting only that
+comment — there is nothing else to copy, and no label to repoint.
+
+### What is genuinely per-machine
+
+Almost nothing, which is the point. Every `IdentityFile` is already a
+machine-agnostic `~/.ssh/<name>` path: each device keeps its **own** key at that
+path (keys are git-ignored and copied per device) and the server side authorizes
+it. Users, hostnames and proxy chains are identical everywhere.
+
+`gitlab.com` is the one host that differed — Windows used `id_gitlab`, Linux
+`id_ed25519`. It now lists **both** `IdentityFile` lines: ssh tries listed
+identities in order and skips ones absent on the machine, so a single shared
+block serves both boxes. Retire whichever key GitLab does not actually hold.
+
+Anything that truly must differ goes in `ssh/local/*.config` on that box only.
 
 ## Platform notes
 
@@ -264,11 +283,11 @@ the committed profile or bashrc.
   (which rewrites this PC's `ssh/windows/<COMPUTERNAME>/config`).
 - `git commit` + `git push` as soon as you finish, so other devices can pull.
 - The **profile** (`windows/...ps1`) is shared by all machines — edits there apply
-  everywhere after a pull. **SSH configs are per-PC**, so a server-IP change on one
-  machine does NOT reach the others automatically; update each machine's own config
-  (or copy the file across) and commit.
-- On a merge conflict, the profile is the only file all machines share (per-PC ssh
-  configs rarely collide). Resolve it, re-run the profile parse check (below), then
+  everywhere after a pull. **SSH host definitions are shared too** — a server-IP
+  change made anywhere reaches every machine on its next pull. That is the point
+  of `ssh/shared/`, and the reason to pull before running `bench <alias> <ip>`.
+- On a merge conflict, the profile and `ssh/shared/` are shared by all machines
+  (only each machine's Include-only `config` is private, and it rarely changes). Resolve it, re-run the profile parse check (below), then
   `. $PROFILE`.
 
 ## Line endings
@@ -295,15 +314,19 @@ powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 bash -n linux/bashrc
 bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
   declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
-# Every host resolves THROUGH the index, so the Include is followed.
-# Inventory comes from conf.d/*.config; resolution goes through config.
-for m in ssh/linux/*/; do
-  for h in $(grep -hE "^Host " "$m"config "$m"conf.d/*.config 2>/dev/null \
+# Every host resolves through this machine's final config (follows the Includes)
+for m in ssh/linux/*/config ssh/windows/*/config; do
+  for h in $(grep -hE "^Host " ssh/shared/*/*.config \
              | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
-    ssh -F "$m/config" -G "$h" >/dev/null || echo "FAIL $m $h"
+    ssh -F "$m" -G "$h" >/dev/null || echo "FAIL $m $h"
   done
 done
-# The bench helpers must resolve their managed hosts to a real conf.d file
+# Both machines must resolve every host IDENTICALLY - that is the whole point
+for h in $(grep -hE "^Host " ssh/shared/*/*.config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'); do
+  diff -q <(ssh -F ssh/linux/*/config -G "$h" | sort) \
+          <(ssh -F ssh/windows/*/config -G "$h" | sort) >/dev/null || echo "DRIFT $h"
+done
+# The bench helpers must resolve their managed hosts to a real shared file
 bash -c '. linux/bashrc >/dev/null 2>&1
   for h in sf_bench bench-dev-thanush bench-dev-stag; do
     echo "$h -> $(_shellrc_host_file "$h" || echo UNRESOLVED)"; done'

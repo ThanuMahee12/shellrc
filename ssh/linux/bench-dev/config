@@ -1,23 +1,35 @@
 # =============================================================================
-# SSH Configuration (per-machine; this directory IS the machine label)
+# FINAL SSH CONFIG - machine: bench-dev
 #
-# This file is an INDEX ONLY. Every Host block lives in conf.d/ so the groups
-# stay small enough to read. ~/.ssh/config Includes this file (see install.sh).
+# Include lines ONLY. Every host definition is shared, in ../../shared/.
+# ~/.ssh/config includes this file (written by install.sh / install.ps1).
 #
-#   conf.d/10-github.config   github.com + Schonfeld work remotes
-#   conf.d/11-gitlab.config   gitlab.com
-#   conf.d/20-jump.config     sf_jump  (ProxyJump target for most hosts)
-#   conf.d/30-bench.config    bench servers  (the `bench` helper rewrites these)
-#   conf.d/40-alchmy.config   Data Alchemy dev + ny5p01-09
-#   conf.d/50-extra.config    databricks, sandbox, data migration, CWIQ, SLI
+# ORDER IS PRECEDENCE. OpenSSH takes the FIRST value it sees for each keyword,
+# so an earlier Include beats a later one. That is why local overrides come
+# first and the Host * defaults come last. Putting an override at the bottom
+# silently does nothing - verified, not folklore.
 #
-# Include expands its glob in lexical order, so the numeric prefixes fix the
-# order. Every included file shares one namespace: a ProxyJump in 40-alchmy
-# resolves sf_jump from 20-jump regardless of file.
+# Missing Include targets and globs matching nothing are ignored without error,
+# so the local override file is genuinely optional.
 #
-# Adding a host: put it in the matching conf.d file, never here. ssh takes the
-# FIRST value it sees for each keyword, so anything added below the Include can
-# only ever override - keep this file free of host blocks.
+# To add a host: edit the matching file under ssh/shared/, never this one.
 # =============================================================================
 
-Include ~/shellrc/ssh/linux/bench-dev/conf.d/*.config
+# 1. Per-device overrides. Git-ignored, optional, wins over everything below.
+Include ~/shellrc/ssh/local/*.config
+
+# 2. Personal identities.
+Include ~/shellrc/ssh/shared/thanujan/github.config
+Include ~/shellrc/ssh/shared/thanujan/gitlab.config
+
+# 3. Work hosts.
+Include ~/shellrc/ssh/shared/work/proxy.config
+Include ~/shellrc/ssh/shared/work/bench.config
+Include ~/shellrc/ssh/shared/work/alchemy.config
+Include ~/shellrc/ssh/shared/work/cwiq-pipe.config
+Include ~/shellrc/ssh/shared/work/sli.config
+Include ~/shellrc/ssh/shared/work/misc.config
+Include ~/shellrc/ssh/shared/work/github.config
+
+# 4. Global defaults LAST, so anything above can override them.
+Include ~/shellrc/ssh/shared/work/global.config
