@@ -35,12 +35,18 @@ function bench {
     # First included file that defines an EXACT Host name. Word-boundary guarded
     # so sf_bench never matches sf_bench_svc_dshare_p, and the alchmy_ny5p*
     # wildcard block is never what gets rewritten.
+    # Require BOTH an exact Host-name match and a HostName line inside that
+    # block. A file may name a host only to set User (shared/*/identity.config)
+    # with no HostName - claiming it would make the rewrite silently no-op.
     function Get-HostFile($hostName) {
         foreach ($f in $script:includeFiles) {
+            $inBlock = $false
             foreach ($line in (Get-Content $f)) {
                 if ($line -match '^Host\s+(.+)$') {
                     $names = $Matches[1].Trim() -split '\s+'
-                    if ($names -contains $hostName) { return $f }
+                    $inBlock = ($names -contains $hostName)
+                } elseif ($inBlock -and $line -match '^\s*[Hh]ost[Nn]ame\s+\S+') {
+                    return $f
                 }
             }
         }

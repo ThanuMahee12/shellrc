@@ -14,8 +14,11 @@ connection, so every check here is safe to run offline.
 SSH host definitions are **shared across every machine**; only the final config
 is per-machine:
 
-- `ssh/shared/work/*.config` — hosts every machine needs
-- `ssh/shared/thanujan/*.config` — personal identities
+- `ssh/shared/work/*.config` — hosts every machine needs, **username-free**
+- `ssh/shared/<person>/*.config` — the person layer: `identity.config` holds the
+  corporate username (the only person-specific value in the config) plus that
+  person's git identities. Glob-included, so switching people is one Include
+  line.
 - `ssh/local/*.config` — per-device overrides, git-ignored, may be absent
 - `ssh/<platform>/<machine>/config` — the FINAL config: **Include lines only**,
   zero Host blocks
@@ -67,6 +70,15 @@ override is shadowing a shared host.
 
    Report any non-zero exit or empty `hostname`. Print the resolved hostname per
    host so the caller can eyeball the IPs.
+
+2b. **The username must appear exactly once.** `grep -rn 'User <corporate>'
+   ssh/shared/` should hit only `<person>/identity.config`. A copy in
+   `ssh/shared/work/` means someone reintroduced a person value into the shared
+   layer, which breaks the multi-person story.
+
+   Also check no file sets `User` on `Host *` — ten host entries deliberately
+   log in as `git`, `ec2-user`, `bench`, `thanumahee` or `svc_dshare_p`, and a
+   blanket override silently breaks all of them.
 
 3. **Duplicates.** Duplicate `Host` blocks (first match wins in OpenSSH, so a
    later block is silently dead) and duplicate `HostName` IPs across differently

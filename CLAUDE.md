@@ -33,7 +33,8 @@ shellrc/
 │   │   │   ├── sli.config                  # slidev, sliprod
 │   │   │   ├── misc.config                 # databricks, sandbox, migration
 │   │   │   └── github.config               # work remotes (via sf_jump)
-│   │   └── thanujan/
+│   │   └── thanujan/                       # ← the PERSON layer, glob-included
+│   │       ├── identity.config             # the corporate username, declared ONCE
 │   │       ├── github.config               # personal github.com
 │   │       └── gitlab.config               # personal gitlab.com
 │   ├── local/                              # per-device overrides (git-ignored)
@@ -127,6 +128,14 @@ port a helper across.
   `Host` lines.
 - PowerShell `param()` blocks: every parameter needs a trailing comma. A missing
   comma is a parse error that stops the **entire** profile from loading.
+- **A file may name a host without giving it a `HostName`.**
+  `identity.config` does exactly that — it names 9 hosts only to set `User`. So
+  the IP-rewrite helpers must require **both** an exact `Host` match **and** a
+  `HostName` line in that block before claiming a file. Matching on the `Host`
+  line alone makes `_shellrc_host_file sf_bench` return `identity.config`, where
+  the rewrite finds no `HostName`, changes nothing and still exits 0 — the
+  update vanishes. Both `_shellrc_host_file` (Bash) and `Get-HostFile`
+  (PowerShell) enforce this; keep it that way.
 - **The IP-rewrite helpers must target the file ssh actually HONOURS.** Both
   platforms parse the final config's `Include` lines *in order* and pick the
   first file defining the host — Bash `_shellrc_ssh_include_files` /
@@ -197,6 +206,38 @@ Every Include path is `~/shellrc/ssh/...` with **no machine label in it**, so th
 file is identical on every box apart from a header comment. Both installers seed
 a new machine by copying any existing machine's config and rewriting only that
 comment — there is nothing else to copy, and no label to repoint.
+
+### A different person using this repo
+
+The corporate username is the **only** person-specific value left, and it lives
+in exactly one line: `ssh/shared/thanujan/identity.config`. Everything under
+`ssh/shared/work/` is username-free.
+
+```bash
+cp -r ssh/shared/thanujan ssh/shared/<their-name>
+# edit the User line in <their-name>/identity.config
+# edit the git IdentityFile lines if theirs differ
+# in ssh/<platform>/<machine>/config, point the ONE person Include at their dir:
+#   Include ~/shellrc/ssh/shared/<their-name>/*.config
+```
+
+That is why the person directory is **glob**-included while `work/` is
+explicit: switching people is one line, and a person dir can grow files without
+touching any machine config. `work/` stays explicit and ordered because
+`global.config` must come last, and a glob would sort it 5th of 8.
+
+Verified by simulation: with a second person dir the 9 corporate hosts pick up
+their username while `sf_bench_svc_dshare_p` (`svc_dshare_p`), `SF_SANDBOX` and
+`dev-alchmy` (`ec2-user`), `bench-dev-stag` (`bench`) and the git hosts (`git`)
+stay untouched — everything except `user` resolves identically.
+
+⚠️ A blanket `Host * / User <name>` override does **not** work: ten host entries
+deliberately log in as something other than the person. Use the pattern list in
+`identity.config`, or `ssh/local/` for a one-box exception.
+
+⚠️ Before handing this repo to anyone, re-read the privacy warning at the top —
+it documents jump-host IPs, production IPs, EC2 instance IDs and service-account
+names.
 
 ### What is genuinely per-machine
 

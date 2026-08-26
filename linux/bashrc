@@ -64,17 +64,21 @@ _shellrc_ssh_include_files() {
     done < <(awk 'tolower($1) == "include" { print $2 }' "$final")
 }
 
-# Which file actually DEFINES this host. The final config holds only Include
-# lines, so a HostName rewrite aimed at it matches no block, rewrites nothing
-# and still exits 0 - the edit vanishes with no error. Resolve to the first
-# included file that owns the block (first == the one ssh honours), and fail
-# loudly when none does. Exact names only: the `Host alchmy_ny5p*` wildcard
-# must never be what we rewrite.
+# Which file owns this host's HostName. Two traps this avoids:
+#   - the final config holds only Include lines, so a rewrite aimed there
+#     matches no block, changes nothing and still exits 0;
+#   - a file may name the host only to set User (see shared/*/identity.config),
+#     with no HostName at all. Matching on the Host line alone would claim that
+#     file and the rewrite would silently no-op.
+# So require BOTH an exact Host-name match and a HostName line inside that
+# block, and take the first such file - first == the one ssh honours. Exact
+# names only, so the `Host alchmy_ny5p*` wildcard is never what we rewrite.
 _shellrc_host_file() {
     local host_name="$1" f
     while read -r f; do
         if awk -v h="$host_name" '
-            $1 == "Host" { for (i = 2; i <= NF; i++) if ($i == h) { found = 1; exit } }
+            $1 == "Host" { inblk = 0; for (i = 2; i <= NF; i++) if ($i == h) inblk = 1; next }
+            inblk && tolower($1) == "hostname" { found = 1; exit }
             END { exit !found }
         ' "$f"; then
             echo "$f"

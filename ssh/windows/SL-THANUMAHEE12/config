@@ -18,11 +18,12 @@
 # 1. Per-device overrides. Git-ignored, optional, wins over everything below.
 Include ~/shellrc/ssh/local/*.config
 
-# 2. Personal identities.
-Include ~/shellrc/ssh/shared/thanujan/github.config
-Include ~/shellrc/ssh/shared/thanujan/gitlab.config
+# 2. WHO YOU ARE. One glob, so a person directory can hold any number of files
+#    and switching people is this ONE line - point it at ssh/shared/<name>/.
+Include ~/shellrc/ssh/shared/thanujan/*.config
 
-# 3. Work hosts.
+# 3. Work hosts. Explicit and ORDERED on purpose, not a glob: global.config
+#    must come last, and a glob would sort it 5th of 8.
 Include ~/shellrc/ssh/shared/work/proxy.config
 Include ~/shellrc/ssh/shared/work/bench.config
 Include ~/shellrc/ssh/shared/work/alchemy.config
