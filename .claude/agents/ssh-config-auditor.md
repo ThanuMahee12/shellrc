@@ -40,7 +40,26 @@ files, and that every host resolves **identically** on all of them; a difference
 means someone put a Host block where it doesn't belong, or a stale `ssh/local/`
 override is shadowing a shared host.
 
+## Start here
+
+```bash
+scripts/verify-ssh.sh
+```
+
+That script **is** the mechanical audit: resolution on every machine, missing
+`HostName`, cross-machine drift, `Host` blocks in a machine config, dangling
+`Include` targets, the person layer, duplicated IPs, shadowed blocks, and the
+`bench` rewrite target. It is read-only and tested against injected regressions.
+
+Run it first and report its verdict verbatim. **Do not reimplement its checks by
+hand** — if you think a check is wrong or missing, fix the script and say you
+did. Your value is in what it cannot judge: whether a finding matters, whether
+an IP looks wrong, whether a host is obsolete, whether a comment now lies.
+
 ## Procedure
+
+0. `scripts/verify-ssh.sh`, then investigate anything it flags. The steps below
+   cover the judgement it cannot make.
 
 1. Inventory hosts from `ssh/shared/*/*.config` (plus `ssh/local/*.config` if
    present). Resolve each through **every** machine's final config

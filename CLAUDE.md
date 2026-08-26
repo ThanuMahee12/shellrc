@@ -40,8 +40,17 @@ shellrc/
 │   ├── local/                              # per-device overrides (git-ignored)
 │   ├── windows/<PC-NAME>/config            # FINAL config: Include lines only
 │   └── linux/<LABEL>/config                # FINAL config: Include lines only
+├── scripts/
+│   ├── verify-ssh.sh                      # THE ssh audit (read-only, exit=failures)
+│   └── new-person.sh                      # set the repo up for a different person
+├── docs/
+│   └── SETUP.md                            # new machine / new person / troubleshooting
 ├── .claude/
-│   ├── agents/                             # repo-scoped subagents (validators, porter)
+│   ├── agents/                             # repo-scoped subagents
+│   │   ├── shellrc-setup.md                #   set up + diagnose a machine or person
+│   │   ├── ssh-config-auditor.md
+│   │   ├── ps1-validator.md
+│   │   └── dotfiles-porter.md
 │   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
@@ -339,8 +348,24 @@ hand.
 
 ## Validating changes before commit
 
-Run `/check-shellrc` (the skill in `.claude/skills/`) for the full sweep, or by
-hand:
+**`scripts/verify-ssh.sh` is the authority on the ssh config.** Read-only (it
+uses `ssh -G`, which never opens a connection), exits with the number of failed
+checks, and is itself tested against injected regressions — a Host block left in
+a machine config, a duplicated alchemy IP, the username copied back into
+`shared/work/`, a blanket `User` on `Host *`, a dangling `Include`, a host with
+no `HostName`, and real cross-machine drift.
+
+```bash
+scripts/verify-ssh.sh        # full output
+scripts/verify-ssh.sh -q     # failures + verdict only
+```
+
+Do not reimplement its checks by hand — extend the script instead, so the agents
+and `/check-shellrc` inherit the fix. Setup and troubleshooting live in
+`docs/SETUP.md`.
+
+Run `/check-shellrc` for the whole-repo sweep (secrets, line endings, PowerShell
+parse), or by hand:
 
 ```powershell
 # Windows: parse-check the profile (catches missing commas etc.)

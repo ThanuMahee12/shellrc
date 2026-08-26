@@ -75,7 +75,16 @@ Do not hand-roll this check; the agent already encodes the traps.
 
 ## 4. SSH configs
 
-Dispatch the `ssh-config-auditor` agent. It proves every `Host` parses and
+```bash
+scripts/verify-ssh.sh
+```
+
+Run this before anything else in this step — it is the mechanical audit and it
+is read-only. Report its verdict verbatim, then dispatch the
+`ssh-config-auditor` agent for the judgement it cannot make (does an IP look
+wrong, is a host obsolete, does a comment still tell the truth).
+
+The old wording said to dispatch the agent for the mechanical checks. It proves every `Host` parses and
 resolves via `ssh -G`, finds duplicate blocks and prefix collisions, verifies
 the fragile `bench` IP regex against the real file, and flags `RemoteCommand`
 hosts that will break `scp`/`rsync`.

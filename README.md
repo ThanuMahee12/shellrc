@@ -23,6 +23,9 @@ shellrc/
 │   ├── local/*.config                      # per-device overrides (git-ignored)
 │   ├── windows/<PC-NAME>/config            # final config: Include lines only
 │   └── linux/<LABEL>/config                # final config: Include lines only
+├── scripts/verify-ssh.sh                  # ssh audit (read-only; exit = failures)
+├── scripts/new-person.sh                  # set up for a different person
+├── docs/SETUP.md                          # new machine / new person / troubleshooting
 ├── .claude/                               # repo agents + /check-shellrc skill
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
@@ -79,6 +82,24 @@ To pull updates on another machine: `git pull` (then restart your shell).
 
 Before committing, run `/check-shellrc` in Claude Code — it sweeps for leaked
 secrets, wrong line endings, syntax errors, and unresolvable SSH hosts.
+
+## Setup
+
+Full guide, including a different person and troubleshooting: **[docs/SETUP.md](docs/SETUP.md)**.
+
+```bash
+git clone git@github.com:ThanuMahee12/shellrc.git ~/shellrc
+~/shellrc/install.sh <machine-label>
+cp /path/to/id_ed25519 ~/.ssh/ && chmod 600 ~/.ssh/id_ed25519
+. ~/.bashrc
+~/shellrc/scripts/verify-ssh.sh          # exit 0 = clean
+```
+
+Set it up for someone else — one command, `--dry-run` to preview:
+
+```bash
+scripts/new-person.sh <name> --user <corporate-login>
+```
 
 ## Using on multiple devices
 
