@@ -23,17 +23,20 @@ Go table by table, not line by line — the two are written in different
 languages and will never match textually. Compare the *facts* they encode:
 
 1. **Function inventory.** Which helpers exist on each side. As of writing,
-   PowerShell has `bench`, `alc`, `sli`, `xcp`, `xrsync`, `devhub`; the Bash
-   side has historically lacked `sli` and `devhub`. Report presence, not
-   equivalence of implementation.
-2. **Alias tables.** `bench`'s alias→host map. PowerShell carries a `devr`
-   sudo-to-root alias and a `dev` alias that Bash has lacked.
-3. **Server ranges.** `alc` accepts 1–9 in PowerShell; `xcp`/`xrsync` accept
-   only 1–6 on both sides. Any range that disagrees with the hosts actually
-   defined in the machine's SSH config is a finding.
-4. **Service-account maps.** Which Alchemy servers expose `P`/`U`. These have
-   disagreed *within* a single file (`alc` vs `xcp` in the same profile), so
-   check intra-file consistency as well as cross-platform.
+   both sides define all six: `bench`, `alc`, `sli`, `xcp`, `xrsync`, `devhub`
+   (Bash gained `sli` and `devhub` later than PowerShell, so a missing one is
+   a regression). Report presence, not equivalence of implementation.
+2. **Alias tables.** `bench`'s alias→host map, including the `devr`
+   sudo-to-root alias and the `dev` / `jana` aliases. Both sides carry all of
+   them today, so an alias present on one side only is a regression.
+3. **Server ranges.** `alc` accepts 1–9 on both sides; `xcp`/`xrsync` accept
+   1–9 in Bash but only 1–6 in PowerShell (a documented divergence). Any range
+   that disagrees with the hosts actually defined in the machine's SSH config
+   is a finding.
+4. **Service-account maps.** Which Alchemy servers expose `P`/`U`, and which
+   SLI servers expose `S` (`svc_cwiqsequent`, `dev` only). The Alchemy maps
+   have disagreed *within* a single file (`alc` vs `xcp` in the same profile),
+   so check intra-file consistency as well as cross-platform.
 5. **Config paths.** Both `bench` implementations must read and write the
    **per-machine repo config**, not `~/.ssh/config` — that path is an `Include`
    stub, so writing to it silently corrupts the stub and loses the edit.

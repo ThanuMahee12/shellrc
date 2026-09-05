@@ -274,20 +274,29 @@ alc() {
 # =============================================================================
 sli() {
     local server="${1:-}"
+    local account="${2:-}"
 
     declare -A server_ips=(
         ["dev"]="10.202.67.114"
         ["prod"]="10.202.210.177"
     )
 
+    # Which servers expose the service account (S = svc_cwiqsequent)
+    declare -A svc_accounts=(
+        ["dev"]="S"
+        ["prod"]=""
+    )
+
     if [[ -z "$server" ]]; then
         echo -e "\n${YELLOW}SLI Reporting Servers:${NC}"
         echo -e "${YELLOW}======================${NC}"
-        echo -e "  ${CYAN}dev  -> slidev  (${server_ips[dev]})${NC}"
+        echo -e "  ${CYAN}dev  -> slidev  (${server_ips[dev]})  [S]${NC}"
         echo -e "  ${CYAN}prod -> sliprod (${server_ips[prod]})${NC}"
         echo -e "\n${YELLOW}Usage:${NC}"
         echo -e "  ${WHITE}sli <dev|prod>      Connect to SLI reporting server${NC}"
+        echo -e "  ${WHITE}sli <dev|prod> S    Connect, then sudo su - svc_cwiqsequent (dev only)${NC}"
         echo -e "  ${GRAY}Example: sli dev${NC}"
+        echo -e "  ${GRAY}Example: sli dev S${NC}"
         echo -e "  ${GRAY}Example: sli prod${NC}"
         return
     fi
@@ -299,6 +308,23 @@ sli() {
 
     local ssh_host
     if [[ "$server" == "dev" ]]; then ssh_host="slidev"; else ssh_host="sliprod"; fi
+
+    # Service account is selected at connect time, NOT via a per-user Host
+    # alias: a RemoteCommand host would break scp/rsync (see CLAUDE.md).
+    if [[ -n "$account" ]]; then
+        account=$(echo "$account" | tr '[:lower:]' '[:upper:]')
+        if [[ "$account" != "S" ]]; then
+            echo -e "${RED}Unknown account: $account (use S for svc_cwiqsequent)${NC}"
+            return 1
+        fi
+        if [[ "${svc_accounts[$server]}" != *"S"* ]]; then
+            echo -e "${RED}Server $server does not have the svc_cwiqsequent account (dev only)${NC}"
+            return 1
+        fi
+        echo -e "${CYAN}Connecting to $ssh_host (${server_ips[$server]}) as svc_cwiqsequent...${NC}"
+        ssh -t "$ssh_host" "sudo su - svc_cwiqsequent"
+        return
+    fi
 
     echo -e "${CYAN}Connecting to $ssh_host (${server_ips[$server]})...${NC}"
     ssh "$ssh_host"

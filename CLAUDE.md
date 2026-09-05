@@ -106,7 +106,7 @@ The same helper functions exist twice — PowerShell in `windows/…ps1`, Bash i
 |----------|---------|
 | `bench`  | List/connect/update-IP for bench servers (`sf`, `dev`, `cw`, `devr`, `stag`). `-c` connects; `-u root` (or the `devr` alias) does `ssh -t <host> "sudo su - root"`. Reads/writes IPs in this PC's repo config (`ssh/windows/$env:COMPUTERNAME/config`). |
 | `alc`    | Connect to Alchemy production servers 1–9. `alc <n>` = yourself; `alc <n> P` / `alc <n> U` inject `ssh -t <host> "sudo su - svc_dat_alchemy"` / `svc_dat_alche_u`. |
-| `sli`    | Connect to SLI reporting servers (`dev` / `prod`). |
+| `sli`    | Connect to SLI reporting servers (`dev` / `prod`). `sli dev S` injects `ssh -t slidev "sudo su - svc_cwiqsequent"`; the account exists on `dev` only, so `sli prod S` is refused. |
 | `xcp`    | `scp` wrapper for upload/download to the bench/alchemy hosts. |
 | `xrsync` | `rsync` wrapper (download default, `-up` to upload; `-del`, `-dry`, `-exclude`). |
 | `devhub` | Start/stop/status of EC2 devHub instances via AWS CLI (`on`/`off`/`status`/`ip`, `-u thanu|jana`). |

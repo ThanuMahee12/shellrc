@@ -240,7 +240,7 @@ function alc {
 function sli {
     param(
         [string]$Server,
-        [string]$Account  # P = svcP, U = svcU
+        [string]$Account  # S = svc_cwiqsequent
     )
 
     # Server IPs for display
@@ -249,22 +249,23 @@ function sli {
         "prod" = "10.202.210.177"
     }
 
-    # Available service accounts per server
+    # Available service accounts per server (S = svc_cwiqsequent)
     $svcAccounts = @{
-        "dev" = @()
+        "dev" = @("S")
         "prod" = @()
-
     }
 
     # No arguments - show available servers
     if ([string]::IsNullOrEmpty($Server)) {
-        Write-Host "`nSLI Reporting Production Servers:" -ForegroundColor Yellow
-        Write-Host "===========================" -ForegroundColor Yellow
-        Write-Host "  dev  -> slidev  ($($serverIPs['dev']))" -ForegroundColor Cyan
+        Write-Host "`nSLI Reporting Servers:" -ForegroundColor Yellow
+        Write-Host "======================" -ForegroundColor Yellow
+        Write-Host "  dev  -> slidev  ($($serverIPs['dev']))  [S]" -ForegroundColor Cyan
         Write-Host "  prod -> sliprod ($($serverIPs['prod']))" -ForegroundColor Cyan
         Write-Host "`nUsage:" -ForegroundColor Yellow
         Write-Host "  sli <dev|prod>      Connect to SLI reporting server" -ForegroundColor White
+        Write-Host "  sli <dev|prod> S    Connect, then sudo su - svc_cwiqsequent (dev only)" -ForegroundColor White
         Write-Host "  Example: sli dev" -ForegroundColor DarkGray
+        Write-Host "  Example: sli dev S" -ForegroundColor DarkGray
         Write-Host "  Example: sli prod" -ForegroundColor DarkGray
         return
     }
@@ -280,6 +281,23 @@ function sli {
         $sshHost = "slidev"
     } else {
         $sshHost = "sliprod"
+    }
+
+    # Service account is selected at connect time, NOT via a per-user Host
+    # alias: a RemoteCommand host would break scp/rsync (see CLAUDE.md).
+    if (-not [string]::IsNullOrEmpty($Account)) {
+        $Account = $Account.ToUpper()
+        if ($Account -ne "S") {
+            Write-Host "Unknown account: $Account (use S for svc_cwiqsequent)" -ForegroundColor Red
+            return
+        }
+        if ($svcAccounts[$Server] -notcontains "S") {
+            Write-Host "Server $Server does not have the svc_cwiqsequent account (dev only)" -ForegroundColor Red
+            return
+        }
+        Write-Host "Connecting to $sshHost ($($serverIPs[$Server])) as svc_cwiqsequent..." -ForegroundColor Cyan
+        ssh -t $sshHost "sudo su - svc_cwiqsequent"
+        return
     }
 
     Write-Host "Connecting to $sshHost ($($serverIPs[$Server]))..." -ForegroundColor Cyan
