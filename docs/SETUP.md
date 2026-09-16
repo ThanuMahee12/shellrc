@@ -169,8 +169,17 @@ sort it fifth of eight.
 machine's `config`. Every machine picks it up on its next `git pull`.
 
 **A wildcard defines several hosts at once.** `alchemy.config` declares each
-server as `Host alchmy_ny5p0N*` (the IP, once) and the service accounts as
-`Host alchmy_ny5p*_svcP|U` (the `RemoteCommand`, once). Three layers, disjoint
-keywords, so precedence never has to arbitrate. Consequence: `grep "^Host "`
-finds 18 names and misses 27 — enumerate them, as `verify-ssh.sh` does, or an
-audit will under-report while looking green.
+server as `Host alchmy_ny5p0N alchmy_ny5p0N*` (the IP, once) and the service
+accounts as `Host alchmy_ny5p*_svcP|U` (the `RemoteCommand`, once). Three
+layers, disjoint keywords, so precedence never has to arbitrate.
+
+The literal name on each server block is redundant to OpenSSH — the wildcard
+already matches it — but **VS Code Remote Explorer lists only `Host` entries
+containing no `*` or `?`**, so a wildcard-only block never appears in the
+sidebar on any machine. Keep both names on the line. The service accounts stay
+wildcard-only on purpose: they carry `RemoteCommand`, which Remote-SSH cannot
+use as a connection target anyway.
+
+Consequence: `grep "^Host "` finds 27 names and misses the 18 service accounts
+— enumerate all 27, as `verify-ssh.sh` does, or an audit will under-report
+while looking green.

@@ -380,8 +380,10 @@ powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 bash -n linux/bashrc
 bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
   declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
-# Host list. The alchemy hosts are defined by WILDCARD blocks, so grepping
-# "^Host " finds only 18 names and would silently skip 27 - enumerate those.
+# Host list. Each alchemy server names itself literally AND as a wildcard, so
+# grep "^Host " now finds 27 names - but the 18 _svcP/_svcU service accounts are
+# still wildcard-only and would be silently skipped. Enumerate all 27 anyway:
+# belt and braces, so dropping a literal name cannot quietly shrink the sweep.
 hosts() {
   grep -hE "^Host " ssh/shared/*/*.config | awk '{for(i=2;i<=NF;i++)print $i}' | grep -v '\*'
   for n in 1 2 3 4 5 6 7 8 9; do

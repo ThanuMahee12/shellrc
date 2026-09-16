@@ -28,10 +28,13 @@ bad()  { printf '  %sx%s %s\n' "$RED" "$NC" "$*"; FAILED=$((FAILED+1)); }
 note() { [[ $QUIET -eq 1 ]] || printf '  %s·%s %s\n' "$GRY" "$NC" "$*"; }
 
 # --- the host list -----------------------------------------------------------
-# Wildcard-defined hosts do NOT appear in a `^Host ` grep. alchemy.config
-# declares servers as `Host alchmy_ny5p0N*` and service accounts as
-# `Host alchmy_ny5p*_svcP|U`, so a grep alone finds 18 names and silently skips
-# 27. Enumerate those explicitly or the sweep quietly under-reports.
+# Wildcard-only hosts do NOT appear in a `^Host ` grep. alchemy.config names
+# each server both literally and as a wildcard (`Host alchmy_ny5p0N
+# alchmy_ny5p0N*`), so the grep finds those 9 - but the service accounts stay
+# wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a grep alone finds 27 names and
+# silently skips 18. All 27 alchemy names are enumerated below regardless: the
+# literals are deduped by `sort -u`, and enumerating them means dropping a
+# literal name cannot quietly shrink this sweep.
 all_hosts() {
     grep -hE '^Host ' ssh/shared/*/*.config 2>/dev/null \
         | awk '{for (i=2; i<=NF; i++) print $i}' | grep -v '[*]'

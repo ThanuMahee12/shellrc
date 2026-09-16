@@ -72,7 +72,9 @@ _shellrc_ssh_include_files() {
 #     file and the rewrite would silently no-op.
 # So require BOTH an exact Host-name match and a HostName line inside that
 # block, and take the first such file - first == the one ssh honours. Exact
-# names only, so the `Host alchmy_ny5p*` wildcard is never what we rewrite.
+# names only, so the settings-only `Host alchmy_ny5p*` wildcard (no HostName) is
+# never what we rewrite. The per-server alchemy blocks DO carry their literal
+# name now, so `alc` can read and rewrite an alchemy IP - that is intended.
 _shellrc_host_file() {
     local host_name="$1" f
     while read -r f; do

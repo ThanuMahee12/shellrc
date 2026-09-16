@@ -66,10 +66,12 @@ an IP looks wrong, whether a host is obsolete, whether a comment now lies.
    (`ssh/*/*/config`). Name the shared file a finding belongs to, never the
    machine's Include-only config.
 
-   **Wildcard-defined hosts do not appear in a `^Host ` grep.**
-   `alchemy.config` declares each server as `Host alchmy_ny5p0N*` and the
-   service accounts as `Host alchmy_ny5p*_svcP|U`, so a plain grep yields 18
-   names and silently skips 27. Enumerate them:
+   **Wildcard-only hosts do not appear in a `^Host ` grep.**
+   `alchemy.config` names each server both literally and as a wildcard
+   (`Host alchmy_ny5p0N alchmy_ny5p0N*`), so the grep finds those 9 - but the
+   service accounts stay wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a plain
+   grep yields 27 names and silently skips 18. Enumerate all 27 regardless
+   (`sort -u` dedupes the literals):
 
    ```bash
    for n in 1 2 3 4 5 6 7 8 9; do
@@ -104,9 +106,14 @@ an IP looks wrong, whether a host is obsolete, whether a comment now lies.
    named hosts.
 
    In `alchemy.config` each IP must appear **exactly once**: the per-server
-   wildcard carries it and the `_svcP`/`_svcU` blocks inherit it. A second copy
-   of an alchemy IP means someone re-expanded a block and reintroduced the drift
-   risk the wildcard form exists to prevent.
+   block carries it and the `_svcP`/`_svcU` blocks inherit it via the wildcard.
+   A second copy of an alchemy IP means someone re-expanded a block and
+   reintroduced the drift risk the wildcard form exists to prevent.
+
+   The two names on a per-server `Host` line (`alchmy_ny5p0N alchmy_ny5p0N*`)
+   are NOT a duplicate - one block, one `HostName`. The literal is required for
+   VS Code Remote Explorer, which lists only `Host` entries free of `*` and `?`.
+   Flag a server block that has **lost** its literal name, not one that has it.
 
 4. **The `bench` IP rewrite.** `Get-HostFile`/`Set-HostIP` (PowerShell) and
    `_shellrc_host_file`/`_shellrc_set_host_ip` (Bash) parse the final config's

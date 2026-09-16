@@ -33,8 +33,10 @@ function bench {
     if ($script:includeFiles.Count -eq 0) { $script:includeFiles = @($sshConfig) }
 
     # First included file that defines an EXACT Host name. Word-boundary guarded
-    # so sf_bench never matches sf_bench_svc_dshare_p, and the alchmy_ny5p*
-    # wildcard block is never what gets rewritten.
+    # so sf_bench never matches sf_bench_svc_dshare_p, and the settings-only
+    # alchmy_ny5p* wildcard block (no HostName) is never what gets rewritten.
+    # The per-server alchemy blocks DO carry their literal name now, so an
+    # alchemy IP is readable and rewritable - that is intended.
     # Require BOTH an exact Host-name match and a HostName line inside that
     # block. A file may name a host only to set User (shared/*/identity.config)
     # with no HostName - claiming it would make the rewrite silently no-op.
