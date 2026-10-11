@@ -1,6 +1,6 @@
-[submodule "ssh_registry"]
-	path = ssh_registry
+[submodule "registry"]
+	path = registry
 	url = git@github.com:ThanuMahee12/ssh_registry.git
-[submodule "bash_kit"]
-	path = bash_kit
+[submodule "kit"]
+	path = kit
 	url = git@github.com:ThanuMahee12/bash_kit.git
