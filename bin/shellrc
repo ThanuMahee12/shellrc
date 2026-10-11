@@ -2,7 +2,7 @@
 # shellrc - the one command for this repo. It only routes; the work is done by
 # the submodules (registry/ = ssh_registry, kit/ = bash_kit).
 #
-#   shellrc config --global --user <login> [--key <name>]   your login + key
+#   shellrc config --global --user <login> [--key <path>]   your login + key
 #   shellrc config --module cw_alchmy --user <login>        per module
 #   shellrc config                                          show them
 #   shellrc generate                                        write ~/.ssh/ssh_registry.config
