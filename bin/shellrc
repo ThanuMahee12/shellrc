@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# shellrc - the one command for this repo. It only routes; the work is done by
+# the submodules (registry/ = ssh_registry, kit/ = bash_kit).
+#
+#   shellrc config --global --user <login> [--key <name>]   your login + key
+#   shellrc config --module cw_alchmy --user <login>        per module
+#   shellrc config                                          show them
+#   shellrc generate                                        write ~/.ssh/ssh_registry.config
+#   shellrc check | list | sync                             registry housekeeping
+set -euo pipefail
+
+root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+registry="$root/registry/bin/ssh-registry"
+
+usage() {
+    sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+cmd="${1:-}"
+case "$cmd" in
+    config|generate|check|list|sync)
+        if [[ ! -x "$registry" ]]; then
+            echo "shellrc: registry submodule missing - run: git -C '$root' submodule update --init" >&2
+            exit 1
+        fi
+        exec "$registry" "$@"
+        ;;
+    ""|-h|--help|help)
+        usage
+        ;;
+    *)
+        echo "shellrc: unknown command '$cmd'" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
