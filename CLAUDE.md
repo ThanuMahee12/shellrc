@@ -52,8 +52,13 @@ shellrc/
 │   │   ├── ps1-validator.md
 │   │   └── dotfiles-porter.md
 │   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
+├── registry/                              # SUBMODULE ssh_registry: hosts from S3 -> ssh config
+├── kit/                                   # SUBMODULE bash_kit: the shortcuts (being moved here)
+├── bin/shellrc                            # the one command; routes to the submodules
+├── claude/CLAUDE.md                       # shared Claude instructions for bench-dev users
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
+├── .gitmodules                            # registry/ + kit/
 ├── .gitattributes                         # Line-ending rules (ps1=CRLF, config/sh=LF)
 ├── .gitignore                             # Blocks keys / secrets / backups
 ├── README.md                              # Human setup + workflow
@@ -63,6 +68,145 @@ shellrc/
 **Shell config is shared per platform; SSH config is per machine.** One
 `linux/bashrc` serves every Linux box, one `windows/…ps1` serves every PC, but
 each machine gets its own `ssh/<platform>/<machine>/config`.
+
+## The registry redesign (branch `feature/sqlite-registry`)
+
+> **Status: in progress, on `feature/sqlite-registry` only.** `main` stays at
+> `47a1bd4` (the hand-written setup described in the rest of this file) until
+> the branch is merged. Nothing below is live for anyone yet: no machine's
+> `~/.ssh/config` Includes the generated file, and the old `ssh/` tree is still
+> what ssh uses. The full plan is in S3 at
+> `agents/probe/content/plans/2026/10/11/shellrc-ssh-registry.md`.
+
+**Why.** Host data was hardcoded and duplicated: the ssh configs, about 8
+tables in `linux/bashrc` and 11 in the PowerShell profile, and the copies had
+already drifted (service-account servers, the `alc` 7-9 misprint). The redesign
+keeps every server ONCE, in S3, and generates each user's ssh config from it.
+
+### Three repos
+
+```
+ThanuMahee12/shellrc        main project: installers, docs, .claude/, bin/shellrc
+├── registry/ -> ThanuMahee12/ssh_registry   servers in S3 -> ssh config (Python, uv)
+└── kit/      -> ThanuMahee12/bash_kit       the shortcuts (Bash + PowerShell); README only so far
+```
+
+- All three are **private**. The submodule folders were renamed (`ssh_registry/`
+  -> `registry/`, `bash_kit/` -> `kit/`); the GitHub repos keep their names.
+- `ssh_registry` must never reference shellrc paths, so it works on its own.
+- Submodules do not follow a plain `git pull`. Use
+  `git pull --recurse-submodules` (or `git config submodule.recurse true`). A
+  fresh clone needs `git submodule update --init`.
+- Commit inside the submodule and push it FIRST, then commit the new pointer
+  in shellrc (`git add registry`) and push that.
+
+### Where things live
+
+| What | Where | Notes |
+|---|---|---|
+| Servers (name, IP/URL, proxy, service users) | `s3://thanudev12/shellrc/ssh_registry/<module>.jsonl` | **No users, no keys.** Not in git (`*.jsonl` is git-ignored in the registry). |
+| Repo settings: S3 location, cache, output, default logins | `registry/settings.toml` | No secrets. Per-user override: `~/.config/ssh_registry/settings.toml`. |
+| Each user's login + key path | `~/.shellrc/cred.toml` | Written by `shellrc config`. Dir 0700, file 0600. Key **paths** only, never key material. |
+| Generated ssh config | `~/.ssh/ssh_registry.config` | Never edit; regenerate. |
+| Last good copy of the JSONL | `~/.cache/ssh_registry/` | Used when S3 is unreachable. |
+
+The bucket blocks all public access; everything goes through the `aws` CLI with
+the caller's own credentials (root: the EC2 instance role; thanumahee: IAM user
+`bthanujan.mahendran`). Anonymous `https://` gets 403, deliberately. **Do not
+use `/mnt/s3-thanudev12` for this:** on this box it is a JuiceFS mount, not the
+bucket.
+
+### Module format (JSONL)
+
+One file per module (`cw_proxy`, `cw_alchmy`, `cw_github`, `cw_gitlab` so
+far). Each line is a GROUP: shared settings plus a `servers` list. A field on a
+server overrides the same field on its group.
+
+```json
+{"proxy":"sf_jump","forward_agent":true,
+ "service_users":[{"flag":"P","user":"svc_dat_alchemy"},{"flag":"U","user":"svc_dat_alche_u"}],
+ "servers":[{"host_name":"ny5-predpalch01","aliases":["alchmy_ny5p01"],"host":"10.202.210.141"}]}
+```
+
+- `host_name` is the name you type, `host` the IP or DNS name, `aliases` extra
+  names. The alchemy servers keep `alchmy_ny5p0N` as an alias so `alc`, `xcp`
+  and VS Code keep working.
+- `service_users` generates `Host <name>_svc<FLAG>*` blocks with
+  `RemoteCommand sudo su - <user>`. The trailing `*` keeps them out of VS
+  Code's Remote Explorer; they hijack scp/rsync, so they are interactive only.
+- Other group/server fields: `proxy`, `port`, `forward_agent`,
+  `identities_only`, `options` (any ssh keyword), `note`. Unknown fields are
+  rejected.
+- Not uploaded yet: bench, SLI, `cwiq_pipe08`, databricks, sandbox, data
+  migration, edpces03. A generated config is partial until they are.
+
+### Who logs in, with which key
+
+Most specific wins:
+
+1. `settings.toml` `[hosts."<name>"]`: a fact about one box
+   (`dev-alchmy` = `ec2-user`). Nothing overrides it.
+2. `cred.toml` `[<module>]`: the user's own choice for a module.
+3. `settings.toml` `[modules.<module>]`: a default (`cw_github`/`cw_gitlab` =
+   `git`).
+4. `cred.toml` `[global]`.
+
+Keys come only from `cred.toml`, as one file path: `[<module>] key`, else
+`[global] key`. A bare name (`id_ed25519`) is refused; a path that does not exist
+yet is saved with a warning.
+
+### The `shellrc` command
+
+```bash
+bin/shellrc config                                   # interactive menu (terminal); prints settings when piped
+bin/shellrc config --global --user <login> --key ~/.ssh/id_ed25519
+bin/shellrc config --module cw_alchmy --user <login> --key /path/to/key
+bin/shellrc config --module cw_alchmy --unset key
+bin/shellrc generate                                 # sync S3 -> cache, validate, write ~/.ssh/ssh_registry.config
+bin/shellrc check | list | sync
+```
+
+`bin/shellrc` only routes to `registry/bin/ssh-registry`; the logic is in the
+submodule. It is not on anyone's PATH yet (the installers do not know about it).
+
+`generate` refuses to replace the old file unless every host resolves with
+`ssh -G` (which never connects), and stops with a clear message when no login
+is set. To try it without touching your real config:
+`bin/shellrc generate --out /tmp/x.config` or `--stdout`.
+
+### Working on the registry code
+
+- Python >= 3.11 (needs `tomllib`), standard library only, run with **uv**. This
+  box's default `python3` is 3.9; uv supplies 3.12/3.13. S3 goes through the
+  `aws` CLI, so there is no boto3.
+- `registry/bin/ssh-registry` runs `uv run --frozen` with
+  `UV_PROJECT_ENVIRONMENT=~/.cache/ssh_registry/venv`, because `/opt/shellrc`
+  is root-owned and shared: uv must not create `.venv` or rewrite `uv.lock`
+  inside it. After changing dependencies, run `uv lock` and commit `uv.lock`.
+- Code: `src/ssh_registry/` - `settings.py` (TOML + login order), `creds.py`
+  (cred.toml), `hosts.py` (load + validate modules), `render.py` (ssh config
+  text), `menu.py` (interactive config), `cli.py`.
+- **Prove a change with `ssh -G`, not by reading the output.** Generate to a
+  scratch file and diff `ssh -G <host>` against the current
+  `ssh/linux/bench-dev/config` for every host, including the `_svcP`/`_svcU`
+  variants. That check is how each step so far was accepted.
+- Test interactive changes under a throwaway `HOME`, never your real one; the
+  menu can be driven non-interactively with `script -qec 'bin/shellrc config'`.
+- Writes to S3 must not clobber concurrent edits: use
+  `aws s3api put-object --if-match <etag>` (or `--if-none-match '*'` for a new
+  file). Supported by the installed aws-cli 2.34.
+
+### Not done yet
+
+1. Upload the remaining modules.
+2. `shellrc module add|list|update|remove` and `shellrc host add|update|remove`
+   (conditional S3 writes); `bench <alias> <ip>` becomes `host update`.
+3. Installers: init submodules, set `submodule.recurse`, put `shellrc` on PATH,
+   Include `~/.ssh/ssh_registry.config`.
+4. Move the helpers into `kit/`, reading hosts from the registry instead of
+   their own tables.
+5. Automated tests; then retire `ssh/` and the `verify-ssh.sh` checks the
+   generator now enforces.
 
 ## Single source of truth — how the profile loads
 
