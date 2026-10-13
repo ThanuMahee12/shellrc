@@ -26,7 +26,7 @@ git clone --recurse-submodules git@github.com:ThanuMahee12/shellrc.git "$env:USE
 **Clone to `~/shellrc` exactly.** Both loaders and both `~/.ssh/config` stubs
 hard-assume that path.
 
-`--recurse-submodules` also fetches `ssh/registry/` (ssh_registry) and `kit/`
+`--recurse-submodules` also fetches `registry/` (ssh_registry) and `kit/`
 (bash_kit). If you cloned without it, run `git submodule update --init` inside
 `~/shellrc`. Submodules don't follow a plain `git pull`, so use
 `git pull --recurse-submodules` after updating.
@@ -118,7 +118,7 @@ Host sf_bench
 
 ## Registry (generated host config)
 
-`ssh/registry/` (ssh_registry) keeps each server once, in S3 under
+`registry/` (ssh_registry) keeps each server once, in S3 under
 `s3://thanudev12/shellrc/ssh_registry/`, and generates your ssh config from it.
 It is opt-in for now. The installers don't wire it in yet, so `ssh` keeps using
 `ssh/` until they do.

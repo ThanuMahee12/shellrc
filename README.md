@@ -23,7 +23,7 @@ shellrc/
 │   ├── local/*.config                      # per-device overrides (git-ignored)
 │   ├── windows/<PC-NAME>/config            # final config: Include lines only
 │   └── linux/<LABEL>/config                # final config: Include lines only
-├── ssh/registry/                              # SUBMODULE ssh_registry: S3 host data -> generated ssh config
+├── registry/                              # SUBMODULE ssh_registry: S3 host data -> generated ssh config
 ├── kit/                                   # SUBMODULE bash_kit: shortcut helpers (in progress)
 ├── bin/shellrc                            # routes config/generate/host to the registry
 ├── scripts/verify-ssh.sh                  # ssh audit (read-only; exit = failures)
