@@ -38,6 +38,10 @@ Follow `docs/SETUP.md` → New machine. Afterwards confirm, and report each:
 4. `scripts/verify-ssh.sh` passes
 5. all six helpers load: `bash -c '. linux/bashrc; declare -F bench alc sli xcp xrsync devhub'`
 6. the new machine config is committed
+7. the submodules are present: `git submodule status` lists `registry` and `kit`
+   with a commit hash and no leading `-` (`-` means not initialised; fix with
+   `git submodule update --init`). Don't run `shellrc generate` as part of
+   setup. It is opt-in until the installers wire it in.
 
 ## New person
 

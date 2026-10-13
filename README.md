@@ -23,6 +23,9 @@ shellrc/
 │   ├── local/*.config                      # per-device overrides (git-ignored)
 │   ├── windows/<PC-NAME>/config            # final config: Include lines only
 │   └── linux/<LABEL>/config                # final config: Include lines only
+├── registry/                              # SUBMODULE ssh_registry: S3 host data -> generated ssh config
+├── kit/                                   # SUBMODULE bash_kit: shortcut helpers (in progress)
+├── bin/shellrc                            # routes config/generate/host to the registry
 ├── scripts/verify-ssh.sh                  # ssh audit (read-only; exit = failures)
 ├── scripts/new-person.sh                  # set up for a different person
 ├── docs/SETUP.md                          # new machine / new person / troubleshooting
@@ -47,7 +50,7 @@ git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
 
 ```bash
 # Linux - the label names this box's ssh config dir; omit it to be prompted
-git clone git@github.com:ThanuMahee12/shellrc.git ~/shellrc
+git clone --recurse-submodules git@github.com:ThanuMahee12/shellrc.git ~/shellrc
 ~/shellrc/install.sh bench-dev
 ```
 
