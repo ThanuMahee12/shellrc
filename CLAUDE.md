@@ -52,13 +52,13 @@ shellrc/
 │   │   ├── ps1-validator.md
 │   │   └── dotfiles-porter.md
 │   └── skills/check-shellrc/               # /check-shellrc pre-commit sweep
-├── registry/                              # SUBMODULE ssh_registry: hosts from S3 -> ssh config
+├── ssh/registry/                              # SUBMODULE ssh_registry: hosts from S3 -> ssh config
 ├── kit/                                   # SUBMODULE bash_kit: the shortcuts (being moved here)
 ├── bin/shellrc                            # the one command; routes to the submodules
 ├── claude/CLAUDE.md                       # shared Claude instructions for bench-dev users
 ├── install.ps1                            # Windows: profile loader + ssh Include
 ├── install.sh                             # Linux:   bashrc loader + ssh Include
-├── .gitmodules                            # registry/ + kit/
+├── .gitmodules                            # ssh/registry/ + kit/
 ├── .gitattributes                         # Line-ending rules (ps1=CRLF, config/sh=LF)
 ├── .gitignore                             # Blocks keys / secrets / backups
 ├── README.md                              # Human setup + workflow
@@ -73,7 +73,7 @@ each machine gets its own `ssh/<platform>/<machine>/config`.
 
 > **Status: in progress.** Open MRs: `ssh_registry` `feature/host-create`
 > (adds `shellrc host create`), and this repo's `submodule-attach` (attaches
-> `registry/` and `kit/`, and brings in this section). The rest of the work is on
+> `ssh/registry/` and `kit/`, and brings in this section). The rest of the work is on
 > `feature/sqlite-registry`. Nothing below is live for anyone yet: no machine's
 > `~/.ssh/config` Includes the generated file, and the old `ssh/` tree is still
 > what ssh uses. The full plan is in S3 at
@@ -88,25 +88,25 @@ keeps every server ONCE, in S3, and generates each user's ssh config from it.
 
 ```
 ThanuMahee12/shellrc        main project: installers, docs, .claude/, bin/shellrc
-├── registry/ -> ThanuMahee12/ssh_registry   servers in S3 -> ssh config (Python, uv)
+├── ssh/registry/ -> ThanuMahee12/ssh_registry   servers in S3 -> ssh config (Python, uv)
 └── kit/      -> ThanuMahee12/bash_kit       the shortcuts (Bash + PowerShell); README only so far
 ```
 
 - All three are **private**. The submodule folders were renamed (`ssh_registry/`
-  -> `registry/`, `bash_kit/` -> `kit/`); the GitHub repos keep their names.
+  -> `ssh/registry/`, `bash_kit/` -> `kit/`); the GitHub repos keep their names.
 - `ssh_registry` must never reference shellrc paths, so it works on its own.
 - Submodules do not follow a plain `git pull`. Use
   `git pull --recurse-submodules` (or `git config submodule.recurse true`). A
   fresh clone needs `git submodule update --init`.
 - Commit inside the submodule and push it FIRST, then commit the new pointer
-  in shellrc (`git add registry`) and push that.
+  in shellrc (`git add ssh/registry`) and push that.
 
 ### Where things live
 
 | What | Where | Notes |
 |---|---|---|
 | Servers (name, IP/URL, proxy, service users) | `s3://thanudev12/shellrc/ssh_registry/<module>.jsonl` | **No users, no keys.** Not in git (`*.jsonl` is git-ignored in the registry). |
-| Repo settings: S3 location, cache, output, default logins | `registry/settings.toml` | No secrets. Per-user override: `~/.config/ssh_registry/settings.toml`. |
+| Repo settings: S3 location, cache, output, default logins | `ssh/registry/settings.toml` | No secrets. Per-user override: `~/.config/ssh_registry/settings.toml`. |
 | Each user's login + key path | `~/.shellrc/cred.toml` | Written by `shellrc config`. Dir 0700, file 0600. Key **paths** only, never key material. |
 | Generated ssh config | `~/.ssh/ssh_registry.config` | Never edit; regenerate. |
 | Last good copy of the JSONL | `~/.cache/ssh_registry/` | Used when S3 is unreachable. |
@@ -167,7 +167,7 @@ bin/shellrc generate                                 # sync S3 -> cache, validat
 bin/shellrc check | list | sync
 ```
 
-`bin/shellrc` only routes to `registry/bin/ssh-registry`; the logic is in the
+`bin/shellrc` only routes to `ssh/registry/bin/ssh-registry`; the logic is in the
 submodule. It is not on anyone's PATH yet (the installers do not know about it).
 
 `generate` refuses to replace the old file unless every host resolves with
@@ -180,7 +180,7 @@ is set. To try it without touching your real config:
 - Python >= 3.11 (needs `tomllib`), standard library only, run with **uv**. This
   box's default `python3` is 3.9; uv supplies 3.12/3.13. S3 goes through the
   `aws` CLI, so there is no boto3.
-- `registry/bin/ssh-registry` runs `uv run --frozen` with
+- `ssh/registry/bin/ssh-registry` runs `uv run --frozen` with
   `UV_PROJECT_ENVIRONMENT=~/.cache/ssh_registry/venv`, because `/opt/shellrc`
   is root-owned and shared: uv must not create `.venv` or rewrite `uv.lock`
   inside it. After changing dependencies, run `uv lock` and commit `uv.lock`.
