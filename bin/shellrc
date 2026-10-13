@@ -7,18 +7,19 @@
 #   shellrc config                                          show them
 #   shellrc generate                                        write ~/.ssh/ssh_registry.config
 #   shellrc check | list | sync                             registry housekeeping
+#   shellrc host create <module> [file.jsonl] [--dry-run]  new module in S3 (empty or from file)
 set -euo pipefail
 
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 registry="$root/registry/bin/ssh-registry"
 
 usage() {
-    sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 cmd="${1:-}"
 case "$cmd" in
-    config|generate|check|list|sync)
+    config|generate|check|list|sync|host)
         if [[ ! -x "$registry" ]]; then
             echo "shellrc: registry submodule missing - run: git -C '$root' submodule update --init" >&2
             exit 1
