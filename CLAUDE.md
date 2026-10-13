@@ -69,11 +69,12 @@ shellrc/
 `linux/bashrc` serves every Linux box, one `windows/…ps1` serves every PC, but
 each machine gets its own `ssh/<platform>/<machine>/config`.
 
-## The registry redesign (branch `feature/sqlite-registry`)
+## The registry redesign
 
-> **Status: in progress, on `feature/sqlite-registry` only.** `main` stays at
-> `47a1bd4` (the hand-written setup described in the rest of this file) until
-> the branch is merged. Nothing below is live for anyone yet: no machine's
+> **Status: in progress.** Open MRs: `ssh_registry` `feature/host-create`
+> (adds `shellrc host create`), and this repo's `submodule-attach` (attaches
+> `registry/` and `kit/`, and brings in this section). The rest of the work is on
+> `feature/sqlite-registry`. Nothing below is live for anyone yet: no machine's
 > `~/.ssh/config` Includes the generated file, and the old `ssh/` tree is still
 > what ssh uses. The full plan is in S3 at
 > `agents/probe/content/plans/2026/10/11/shellrc-ssh-registry.md`.
@@ -199,7 +200,8 @@ is set. To try it without touching your real config:
 ### Not done yet
 
 1. Upload the remaining modules.
-2. `shellrc module add|list|update|remove` and `shellrc host add|update|remove`
+2. `shellrc host create` is on `feature/host-create` (MR open). Still to do:
+   `shellrc module add|list|update|remove` and `shellrc host add|update|remove`
    (conditional S3 writes); `bench <alias> <ip>` becomes `host update`.
 3. Installers: init submodules, set `submodule.recurse`, put `shellrc` on PATH,
    Include `~/.ssh/ssh_registry.config`.

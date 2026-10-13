@@ -14,17 +14,22 @@ Three situations. Find yours, run the commands, stop.
 ## New machine
 
 ```bash
-git clone git@github.com:ThanuMahee12/shellrc.git ~/shellrc
+git clone --recurse-submodules git@github.com:ThanuMahee12/shellrc.git ~/shellrc
 ~/shellrc/install.sh <machine-label>        # Linux
 ```
 
 ```powershell
-git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
+git clone --recurse-submodules git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
 & "$env:USERPROFILE\shellrc\install.ps1"    # Windows (label = $env:COMPUTERNAME)
 ```
 
 **Clone to `~/shellrc` exactly.** Both loaders and both `~/.ssh/config` stubs
 hard-assume that path.
+
+`--recurse-submodules` also fetches `registry/` (ssh_registry) and `kit/`
+(bash_kit). If you cloned without it, run `git submodule update --init` inside
+`~/shellrc`. Submodules don't follow a plain `git pull`, so use
+`git pull --recurse-submodules` after updating.
 
 The installer is idempotent — re-run it after any `git pull`. It:
 
@@ -108,6 +113,26 @@ included *first*, so it wins):
 Host sf_bench
   HostName 10.0.0.99
 ```
+
+---
+
+## Registry (generated host config)
+
+`registry/` (ssh_registry) keeps each server once, in S3 under
+`s3://thanudev12/shellrc/ssh_registry/`, and generates your ssh config from it.
+It is opt-in for now. The installers don't wire it in yet, so `ssh` keeps using
+`ssh/` until they do.
+
+```bash
+bin/shellrc config --global --user <your-login> --key ~/.ssh/id_ed25519   # once
+bin/shellrc check                       # validate the S3 data
+bin/shellrc generate --stdout           # preview ~/.ssh/ssh_registry.config
+bin/shellrc generate                    # write it, after checking ssh -G resolves every host
+```
+
+Add a new host group with `bin/shellrc host create <module> [file.jsonl]`
+(`--dry-run` to validate first). Without a file it creates an empty module.
+`generate` refuses to replace the file unless every host resolves.
 
 ---
 
