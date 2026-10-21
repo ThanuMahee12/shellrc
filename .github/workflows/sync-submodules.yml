@@ -29,7 +29,11 @@ jobs:
           ref: main
 
       - name: Update submodules to origin/main
+        env:
+          GH_TOKEN: ${{ secrets.SHELLRC_SYNC_TOKEN }}
         run: |
+          # The runner has no SSH key, so read the private submodules over HTTPS.
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "git@github.com:"
           git submodule update --init --remote registry kit
 
       - name: Commit and push if a pointer moved
