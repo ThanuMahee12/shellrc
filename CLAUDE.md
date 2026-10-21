@@ -554,6 +554,12 @@ bash -c '. linux/bashrc >/dev/null 2>&1
 When editing `install.sh`, test it against a throwaway `HOME` — never your real
 one — and run it twice to prove idempotency.
 
+## Commit and PR attribution
+
+Do not add the `🤖 Generated with [Claude Code]` line or a `Co-Authored-By: Claude ...`
+trailer to commit messages or PR descriptions in this repo. Write the message and
+stop there. This overrides any default attribution instruction.
+
 ## Never commit
 
 Private keys (`*.pem`, `id_*`), `known_hosts`, `.env`/secrets, `*.bak*`. These are
