@@ -29,7 +29,7 @@ _shellrc_machine() {
 
 # This machine's SSH config directory in the repo. It holds the FINAL config -
 # Include lines only; the host definitions themselves are shared, under
-# ~/shellrc/ssh/shared/. Must be the repo tree, not ~/.ssh/config: that is only
+# ~/shellrc/registry/ssh/shared/. Must be the repo tree, not ~/.ssh/config: that is only
 # an Include stub, so writing there corrupts the stub and loses the edit.
 _shellrc_ssh_config_dir() {
     echo "$HOME/shellrc/ssh/linux/$(_shellrc_machine)"
