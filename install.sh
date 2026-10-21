@@ -44,7 +44,7 @@ REPO_SSH="$PC_DIR/config"
 if [[ ! -f "$REPO_SSH" ]]; then
     mkdir -p "$PC_DIR"
     # Seed from another machine's final config. That file is Include lines only,
-    # and every Include points at ~/shellrc/ssh/shared/... - no machine label in
+    # and every Include points at ~/shellrc/registry/ssh/shared/... - no machine label in
     # any path - so a plain copy is correct for any box. Only the header comment
     # names the machine, so that is all we rewrite.
     TEMPLATE=""
@@ -59,7 +59,7 @@ if [[ ! -f "$REPO_SSH" ]]; then
         sed "s|^# FINAL SSH CONFIG - machine: .*|# FINAL SSH CONFIG - machine: $LABEL|" \
             "$TEMPLATE" > "$REPO_SSH"
         echo "Seeded final ssh config for '$LABEL' from: $TEMPLATE"
-        echo "  Hosts come from ssh/shared/ - nothing else to copy."
+        echo "  Hosts come from registry/ssh/shared/ - nothing else to copy."
         echo "  Commit it:  git add ssh/linux/$LABEL/config"
     else
         printf '# SSH config for %s\n' "$LABEL" > "$REPO_SSH"

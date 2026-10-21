@@ -19,7 +19,7 @@
 #  Example:
 #    scripts/new-person.sh asmith --user asmith.jones
 #
-#  Nothing under ssh/shared/work/ is touched - it holds no usernames.
+#  Nothing under registry/ssh/shared/work/ is touched - it holds no usernames.
 # =============================================================================
 set -euo pipefail
 
@@ -46,14 +46,14 @@ done
 [[ -n "$USERLOGIN" ]] || die "need --user <corporate-login> (the SSH username)"
 [[ "$NAME"      =~ ^[A-Za-z0-9._-]+$ ]] || die "person name has odd characters: $NAME"
 [[ "$USERLOGIN" =~ ^[A-Za-z0-9._-]+$ ]] || die "username has odd characters: $USERLOGIN"
-[[ "$NAME" != work && "$NAME" != local ]] || die "'$NAME' is reserved (ssh/shared/work, ssh/local)"
+[[ "$NAME" != work && "$NAME" != local ]] || die "'$NAME' is reserved (registry/ssh/shared/work, ssh/local)"
 
 # --- source person dir -------------------------------------------------------
 if [[ -z "$FROM" ]]; then
-    FROM="$(find ssh/shared -mindepth 1 -maxdepth 1 -type d ! -name work -printf '%f\n' 2>/dev/null | sort | head -n1)"
+    FROM="$(find registry/ssh/shared -mindepth 1 -maxdepth 1 -type d ! -name work -printf '%f\n' 2>/dev/null | sort | head -n1)"
     [[ -n "$FROM" ]] || die "no existing person directory to copy from; pass --from"
 fi
-SRC="ssh/shared/$FROM"; DST="ssh/shared/$NAME"
+SRC="registry/ssh/shared/$FROM"; DST="registry/ssh/shared/$NAME"
 [[ -d "$SRC" ]] || die "source person dir not found: $SRC"
 [[ -f "$SRC/identity.config" ]] || die "$SRC has no identity.config to copy"
 if [[ -d "$DST" && $FORCE -eq 0 ]]; then die "$DST already exists (use --force to overwrite)"; fi
@@ -68,14 +68,14 @@ if [[ -z "$MACHINE" ]]; then
     fi
 fi
 [[ -f "$MACHINE" ]] || die "machine config not found: ${MACHINE:-<none>}  (pass --machine)"
-grep -qE '^Include .*ssh/shared/[^/]+/\*\.config' "$MACHINE" \
-    || die "$MACHINE has no 'Include .../ssh/shared/<person>/*.config' line to repoint"
+grep -qE '^Include .*registry/ssh/shared/[^/]+/\*\.config' "$MACHINE" \
+    || die "$MACHINE has no 'Include .../registry/ssh/shared/<person>/*.config' line to repoint"
 
 printf '%splan%s\n' "$YEL" "$NC"
 printf '  copy      %s  ->  %s\n' "$SRC" "$DST"
 printf '  set       User %s   (was: %s)\n' "$USERLOGIN" "$(awk '/^[[:space:]]*User /{print $2; exit}' "$SRC/identity.config")"
-printf '  repoint   %s  ->  ssh/shared/%s/*.config\n' "$MACHINE" "$NAME"
-printf '  untouched ssh/shared/work/  (holds no usernames)\n'
+printf '  repoint   %s  ->  registry/ssh/shared/%s/*.config\n' "$MACHINE" "$NAME"
+printf '  untouched registry/ssh/shared/work/  (holds no usernames)\n'
 if [[ $DRY -eq 1 ]]; then printf '\n%sdry run - nothing changed%s\n' "$GRY" "$NC"; exit 0; fi
 printf '\n'
 
@@ -90,12 +90,12 @@ awk -v u="$USERLOGIN" '
 ' "$DST/identity.config" > "$tmp" && cat "$tmp" > "$DST/identity.config" && rm -f "$tmp"
 # rewrite the person Include line in the machine config
 tmp="$(mktemp)"
-sed -E "s#^(Include .*ssh/shared/)[^/]+(/\*\.config)#\1$NAME\2#" "$MACHINE" > "$tmp" \
+sed -E "s#^(Include .*registry/ssh/shared/)[^/]+(/\*\.config)#\1$NAME\2#" "$MACHINE" > "$tmp" \
     && cat "$tmp" > "$MACHINE" && rm -f "$tmp"
 
 printf '%sdone%s\n' "$GRN" "$NC"
 printf '  %s\n' "$(grep -E '^[[:space:]]*User ' "$DST/identity.config")"
-printf '  %s\n' "$(grep -E '^Include .*ssh/shared/[^/]+/\*\.config' "$MACHINE")"
+printf '  %s\n' "$(grep -E '^Include .*registry/ssh/shared/[^/]+/\*\.config' "$MACHINE")"
 printf '\n%sstill to do by hand:%s\n' "$YEL" "$NC"
 printf '  1. %s/github.config and gitlab.config still carry the previous\n' "$DST"
 printf '     person'"'"'s IdentityFile paths - change them if theirs differ.\n'

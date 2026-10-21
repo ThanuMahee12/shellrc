@@ -20,17 +20,17 @@ Include ~/shellrc/ssh/local/*.config
 
 # 2. WHO YOU ARE. One glob, so a person directory can hold any number of files
 #    and switching people is this ONE line - point it at ssh/shared/<name>/.
-Include ~/shellrc/ssh/shared/thanujan/*.config
+Include ~/shellrc/registry/ssh/shared/thanujan/*.config
 
 # 3. Work hosts. Explicit and ORDERED on purpose, not a glob: global.config
 #    must come last, and a glob would sort it 5th of 8.
-Include ~/shellrc/ssh/shared/work/proxy.config
-Include ~/shellrc/ssh/shared/work/bench.config
-Include ~/shellrc/ssh/shared/work/alchemy.config
-Include ~/shellrc/ssh/shared/work/cwiq-pipe.config
-Include ~/shellrc/ssh/shared/work/sli.config
-Include ~/shellrc/ssh/shared/work/misc.config
-Include ~/shellrc/ssh/shared/work/github.config
+Include ~/shellrc/registry/ssh/shared/work/proxy.config
+Include ~/shellrc/registry/ssh/shared/work/bench.config
+Include ~/shellrc/registry/ssh/shared/work/alchemy.config
+Include ~/shellrc/registry/ssh/shared/work/cwiq-pipe.config
+Include ~/shellrc/registry/ssh/shared/work/sli.config
+Include ~/shellrc/registry/ssh/shared/work/misc.config
+Include ~/shellrc/registry/ssh/shared/work/github.config
 
 # 4. Global defaults LAST, so anything above can override them.
-Include ~/shellrc/ssh/shared/work/global.config
+Include ~/shellrc/registry/ssh/shared/work/global.config
