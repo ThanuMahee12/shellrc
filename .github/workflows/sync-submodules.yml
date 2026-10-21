@@ -1,0 +1,47 @@
+# Bumps the submodule pointers in shellrc to the latest main of each submodule.
+#
+# Triggered by ssh_registry (and any other submodule) when its main changes, via
+# a repository_dispatch event, or by hand from the Actions tab.
+#
+# Commits go to main with the default GITHUB_TOKEN, which can push to this repo
+# and does not re-trigger workflows, so there is no loop.
+name: sync-submodules
+
+on:
+  repository_dispatch:
+    types: [submodule-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-submodules
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          ref: main
+
+      - name: Update submodules to origin/main
+        run: |
+          git submodule update --init --remote registry kit
+
+      - name: Commit and push if a pointer moved
+        run: |
+          if git diff --quiet -- registry kit; then
+            echo "Submodule pointers already current."
+            exit 0
+          fi
+          git config user.name "shellrc-sync"
+          git config user.email "shellrc-sync@users.noreply.github.com"
+          git add registry kit
+          git commit -m "sync: bump submodules to main" \
+            -m "registry: $(git -C registry rev-parse --short HEAD)" \
+            -m "kit: $(git -C kit rev-parse --short HEAD)"
+          git push origin HEAD:main
