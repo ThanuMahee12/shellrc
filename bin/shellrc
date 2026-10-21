@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# shellrc: the one command. Routes everything to the ssh_registry submodule,
+# which owns the logic (registry/src/ssh_registry). Keep this file a thin
+# launcher; new behaviour goes in the submodule, not here.
+#
+#   shellrc config | generate | check | list | sync | host create ...
+set -euo pipefail
+
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+registry="$here/registry/bin/ssh-registry"
+
+if [ ! -x "$registry" ]; then
+    echo "shellrc: registry submodule missing - run: git submodule update --init" >&2
+    exit 127
+fi
+
+exec "$registry" "$@"
