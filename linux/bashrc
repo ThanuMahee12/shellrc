@@ -210,7 +210,7 @@ bench() {
 }
 
 # =============================================================================
-# Alchemy server management - connect to alchmy_ny5p01-09
+# Alchemy server management - connect to alchmy_ny5p01-10
 # =============================================================================
 alc() {
     local server="${1:-}"
@@ -220,43 +220,46 @@ alc() {
         ["1"]="10.202.210.141" ["2"]="10.202.210.162" ["3"]="10.202.210.163"
         ["4"]="10.202.210.164" ["5"]="10.202.210.165" ["6"]="10.202.210.166"
         ["7"]="10.202.210.167" ["8"]="10.202.210.168" ["9"]="10.202.210.169"
+        ["10"]="10.202.210.170"
     )
 
     # Which servers expose the service accounts
     declare -A svc_accounts=(
         ["1"]="P U" ["2"]="P U" ["3"]=""    ["4"]="P U" ["5"]=""
-        ["6"]="P U" ["7"]="P U" ["8"]="P U" ["9"]="P U"
+        ["6"]="P U" ["7"]="P U" ["8"]="P U" ["9"]="P U" ["10"]=""
     )
 
     if [[ -z "$server" ]]; then
         echo -e "\n${YELLOW}Alchemy Production Servers:${NC}"
         echo -e "${YELLOW}===========================${NC}"
-        local n
-        for n in 1 2 3 4 5 6 7 8 9; do
+        local n name
+        for n in 1 2 3 4 5 6 7 8 9 10; do
             local tag=""
             [[ -n "${svc_accounts[$n]}" ]] && tag="  [P, U]"
-            echo -e "  ${CYAN}$n -> alchmy_ny5p0$n  (${server_ips[$n]})$tag${NC}"
+            printf -v name 'alchmy_ny5p%02d' "$n"
+            echo -e "  ${CYAN}$n -> $name  (${server_ips[$n]})$tag${NC}"
         done
         echo -e "\n${YELLOW}Usage:${NC}"
-        echo -e "  ${WHITE}alc <1-9>           Connect as bthanujan.mahendran${NC}"
+        echo -e "  ${WHITE}alc <1-10>          Connect as bthanujan.mahendran${NC}"
         echo -e "  ${WHITE}alc <1-9> P         Connect as svc_dat_alchemy (svcP)${NC}"
         echo -e "  ${WHITE}alc <1-9> U         Connect as svc_dat_alche_u (svcU)${NC}"
         echo -e "  ${GRAY}Example: alc 1 P${NC}"
         return
     fi
 
-    if [[ ! "$server" =~ ^[1-9]$ ]]; then
-        echo -e "${RED}Invalid server: $server (use 1-9)${NC}"
+    if [[ ! "$server" =~ ^([1-9]|10)$ ]]; then
+        echo -e "${RED}Invalid server: $server (use 1-10)${NC}"
         return 1
     fi
 
-    local ssh_host="alchmy_ny5p0$server"
+    local ssh_host
+    printf -v ssh_host 'alchmy_ny5p%02d' "$server"
 
     if [[ -n "$account" ]]; then
         account=$(echo "$account" | tr '[:lower:]' '[:upper:]')
         if [[ "$account" == "P" || "$account" == "U" ]]; then
             if [[ "${svc_accounts[$server]}" == *"$account"* ]]; then
-                ssh_host="alchmy_ny5p0${server}_svc${account}"
+                ssh_host="${ssh_host}_svc${account}"
             else
                 echo -e "${RED}Server $server does not have svc$account account${NC}"
                 return 1
@@ -493,7 +496,7 @@ devhub() {
 # Shared host resolution for the transfer helpers (xcp / xrsync).
 # One table, used by both - the PowerShell side keeps four copies of this and
 # they have already drifted apart, so don't reintroduce copies here.
-#   $1 = server token: alc1..alc9 | bench-sf|dev|cw|stag | sli-dev|sli-prod
+#   $1 = server token: alc1..alc10 | bench-sf|dev|cw|stag | sli-dev|sli-prod
 #   $2 = optional service account: P | U
 # Prints the ssh host on stdout; diagnostics go to stderr.
 # =============================================================================
@@ -502,7 +505,7 @@ _shellrc_resolve_transfer_host() {
 
     declare -A alc_svc=(
         ["1"]="P U" ["2"]="P U" ["3"]=""    ["4"]="P U" ["5"]=""
-        ["6"]="P U" ["7"]="P U" ["8"]="P U" ["9"]="P U"
+        ["6"]="P U" ["7"]="P U" ["8"]="P U" ["9"]="P U" ["10"]=""
     )
     declare -A bench_servers=(
         ["sf"]="sf_bench"   ["dev"]="bench-dev-thanush"
@@ -511,9 +514,9 @@ _shellrc_resolve_transfer_host() {
     )
 
     local ssh_host=""
-    if [[ "$server" =~ ^alc([1-9])$ ]]; then
+    if [[ "$server" =~ ^alc([1-9]|10)$ ]]; then
         local n="${BASH_REMATCH[1]}"
-        ssh_host="alchmy_ny5p0$n"
+        printf -v ssh_host 'alchmy_ny5p%02d' "$n"
         if [[ -n "$u" ]]; then
             u=$(echo "$u" | tr '[:lower:]' '[:upper:]')
             if [[ "$u" != "P" && "$u" != "U" ]]; then
@@ -538,7 +541,7 @@ _shellrc_resolve_transfer_host() {
 
     if [[ -z "$ssh_host" ]]; then
         echo -e "${RED}Unknown server: $server${NC}" >&2
-        echo -e "${YELLOW}Use: alc1-9, bench-sf, bench-dev, bench-cw, bench-stag, bench-jana, sli-dev, sli-prod${NC}" >&2
+        echo -e "${YELLOW}Use: alc1-10, bench-sf, bench-dev, bench-cw, bench-stag, bench-jana, sli-dev, sli-prod${NC}" >&2
         return 1
     fi
     echo "$ssh_host"
@@ -546,7 +549,7 @@ _shellrc_resolve_transfer_host() {
 
 _shellrc_transfer_servers_help() {
     echo -e "\n${YELLOW}Servers:${NC}"
-    echo -e "  ${CYAN}alc1-9      Alchemy servers [P, U for 1,2,4,6,7,8,9]${NC}"
+    echo -e "  ${CYAN}alc1-10     Alchemy servers [P, U for 1,2,4,6,7,8,9]${NC}"
     echo -e "  ${CYAN}bench-sf    SF Bench server${NC}"
     echo -e "  ${CYAN}bench-dev   Dev Bench (bench-dev-thanush)${NC}"
     echo -e "  ${CYAN}bench-cw    CW Dev Bench${NC}"
