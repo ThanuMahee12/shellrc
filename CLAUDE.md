@@ -71,13 +71,20 @@ each machine gets its own `ssh/<platform>/<machine>/config`.
 
 ## The registry redesign
 
-> **Status: in progress.** Open MRs: `ssh_registry` `feature/host-create`
-> (adds `shellrc host create`), and this repo's `submodule-attach` (attaches
-> `registry/` and `kit/`, and brings in this section). The rest of the work is on
-> `feature/sqlite-registry`. Nothing below is live for anyone yet: no machine's
-> `~/.ssh/config` Includes the generated file, and the old `ssh/` tree is still
-> what ssh uses. The full plan is in S3 at
-> `agents/probe/content/plans/2026/10/11/shellrc-ssh-registry.md`.
+> **Current phase: submodule separation.** The S3-backed host data is deferred to
+> the next version. This phase only separates code by owner, without changing
+> what any machine runs:
+>
+> - `registry/` (ssh_registry) owns ssh-related code.
+> - `kit/` (bash_kit) owns the shortcut helpers, refactored iteratively.
+> - shellrc owns loaders, installers, docs, agents and the submodule pointers.
+>
+> Until that is complete, the `ssh/` tree in this repo is still what ssh uses,
+> and no machine's `~/.ssh/config` changes. Each step must be non-production:
+> existing helpers keep working at every commit.
+>
+> Background: the S3 design (`shellrc host create`, generated ssh config) is
+> described below. Nothing in it is live for anyone yet.
 
 **Why.** Host data was hardcoded and duplicated: the ssh configs, about 8
 tables in `kit/linux/bashrc` and 11 in the PowerShell profile, and the copies had

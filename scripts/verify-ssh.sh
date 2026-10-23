@@ -30,17 +30,17 @@ note() { [[ $QUIET -eq 1 ]] || printf '  %s·%s %s\n' "$GRY" "$NC" "$*"; }
 # --- the host list -----------------------------------------------------------
 # Wildcard-only hosts do NOT appear in a `^Host ` grep. alchemy.config names
 # each server both literally and as a wildcard (`Host alchmy_ny5p0N
-# alchmy_ny5p0N*`), so the grep finds those 9 - but the service accounts stay
-# wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a grep alone finds 27 names and
-# silently skips 18. All 27 alchemy names are enumerated below regardless: the
+# alchmy_ny5p0N*`), so the grep finds those 10 - but the service accounts stay
+# wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a grep alone finds 30 names and
+# silently skips 20. All 30 alchemy names are enumerated below regardless: the
 # literals are deduped by `sort -u`, and enumerating them means dropping a
 # literal name cannot quietly shrink this sweep.
 all_hosts() {
-    grep -hE '^Host ' ssh/shared/*/*.config 2>/dev/null \
+    grep -hE '^Host ' registry/ssh/shared/*/*.config 2>/dev/null \
         | awk '{for (i=2; i<=NF; i++) print $i}' | grep -v '[*]'
     local n
-    for n in 1 2 3 4 5 6 7 8 9; do
-        printf 'alchmy_ny5p0%s\nalchmy_ny5p0%s_svcP\nalchmy_ny5p0%s_svcU\n' "$n" "$n" "$n"
+    for n in 01 02 03 04 05 06 07 08 09 10; do
+        printf 'alchmy_ny5p%s\nalchmy_ny5p%s_svcP\nalchmy_ny5p%s_svcU\n' "$n" "$n" "$n"
     done
 }
 machine_configs() { ls ssh/linux/*/config ssh/windows/*/config 2>/dev/null; }
@@ -87,7 +87,7 @@ if [[ -n "$nohn" ]]; then bad "no HostName:$nohn"; else ok "every non-DNS alias 
 
 # --- 3. cross-machine drift --------------------------------------------------
 say ""
-say "3. cross-machine drift (the whole point of ssh/shared)"
+say "3. cross-machine drift (the whole point of registry/ssh/shared)"
 if [[ $NCONF -lt 2 ]]; then
     note "only $NCONF machine config present — nothing to compare"
 else
@@ -96,7 +96,7 @@ else
     # usernames are supposed to differ - that is the multi-person feature, not
     # drift. Compare everything except `user` in that case, and say so.
     people="$(for m in $CONFIGS; do
-                  sed -nE 's#^Include .*ssh/shared/([^/]+)/\*\.config#\1#p' "$m"
+                  sed -nE 's#^Include .*registry/ssh/shared/([^/]+)/\*\.config#\1#p' "$m"
               done | sort -u | grep -v '^$')"
     npeople=$(printf '%s\n' "$people" | grep -c .)
     FILTER='cat'
@@ -123,7 +123,7 @@ say ""
 say "4. machine configs are Include-only"
 for m in $CONFIGS; do
     n=$(grep -c '^Host ' "$m" 2>/dev/null || true)
-    if [[ "${n:-0}" -ne 0 ]]; then bad "$m has $n Host block(s) — they belong in ssh/shared/"
+    if [[ "${n:-0}" -ne 0 ]]; then bad "$m has $n Host block(s) — they belong in registry/ssh/shared/"
     else ok "$(basename "$(dirname "$m")") — 0 Host blocks"; fi
 done
 
@@ -146,35 +146,35 @@ done
 # --- 6. the person layer: username declared exactly once --------------------
 say ""
 say "6. person layer"
-pu=$(grep -rhE '^[[:space:]]*User ' ssh/shared/*/identity.config 2>/dev/null | awk '{print $2}' | sort -u)
+pu=$(grep -rhE '^[[:space:]]*User ' registry/ssh/shared/*/identity.config 2>/dev/null | awk '{print $2}' | sort -u)
 if [[ -z "$pu" ]]; then
-    bad "no ssh/shared/*/identity.config defines a User"
+    bad "no registry/ssh/shared/*/identity.config defines a User"
 else
     for u in $pu; do
-        n=$(grep -rl "User $u" ssh/shared/ 2>/dev/null | wc -l)
-        if [[ "$n" -ne 1 ]]; then bad "'$u' appears in $n files under ssh/shared/ — must be only <person>/identity.config"
-        else ok "'$u' declared exactly once ($(grep -rl "User $u" ssh/shared/))"; fi
+        n=$(grep -rl "User $u" registry/ssh/shared/ 2>/dev/null | wc -l)
+        if [[ "$n" -ne 1 ]]; then bad "'$u' appears in $n files under registry/ssh/shared/ — must be only <person>/identity.config"
+        else ok "'$u' declared exactly once ($(grep -rl "User $u" registry/ssh/shared/))"; fi
     done
 fi
 # a blanket User on Host * would break the git / ec2-user / service-account hosts
-leak=$(awk '/^Host \*/{f=1;next} /^Host /{f=0} f && /^[[:space:]]*User /{print FILENAME": "$0}' ssh/shared/*/*.config 2>/dev/null || true)
+leak=$(awk '/^Host \*/{f=1;next} /^Host /{f=0} f && /^[[:space:]]*User /{print FILENAME": "$0}' registry/ssh/shared/*/*.config 2>/dev/null || true)
 if [[ -n "$leak" ]]; then bad "User set on 'Host *' — breaks every host that logs in as someone else: $leak"
 else ok "no 'User' on a 'Host *' block"; fi
 
 # --- 7. each alchemy IP declared exactly once ------------------------------
 say ""
 say "7. no duplicated IPs (the drift this layout exists to prevent)"
-dupip=$(grep -hE '^[[:space:]]*HostName ' ssh/shared/work/alchemy.config 2>/dev/null | awk '{print $2}' | sort | uniq -d)
+dupip=$(grep -hE '^[[:space:]]*HostName ' registry/ssh/shared/work/alchemy.config 2>/dev/null | awk '{print $2}' | sort | uniq -d)
 if [[ -n "$dupip" ]]; then bad "alchemy IP declared more than once: ${dupip//$'\n'/ }"
-else ok "alchemy: $(grep -cE '^[[:space:]]*HostName ' ssh/shared/work/alchemy.config) HostName lines, all distinct"; fi
+else ok "alchemy: $(grep -cE '^[[:space:]]*HostName ' registry/ssh/shared/work/alchemy.config) HostName lines, all distinct"; fi
 # A host appearing in SEVERAL files is by design: <person>/identity.config
 # names 9 hosts to set User, while work/*.config gives them their HostName.
 # Disjoint keywords, so nothing is shadowed. What IS a bug:
 #   a) the same Host pattern twice in ONE file  -> the second block is dead
 #   b) two shared files both setting HostName   -> the later one is dead
-for f in ssh/shared/*/*.config; do
+for f in registry/ssh/shared/*/*.config; do
     d=$(grep -hE '^Host ' "$f" | awk '{for(i=2;i<=NF;i++)print $i}' | sort | uniq -d)
-    [[ -n "$d" ]] && bad "${f#ssh/shared/} defines the same pattern twice: ${d//$'\n'/ }"
+    [[ -n "$d" ]] && bad "${f#registry/ssh/shared/} defines the same pattern twice: ${d//$'\n'/ }"
 done
 shadow=0
 for m in $CONFIGS; do
@@ -216,7 +216,7 @@ fi
 # --- 9. informational -------------------------------------------------------
 say ""
 say "9. notes"
-rc=$(grep -lE '^[[:space:]]*RemoteCommand' ssh/shared/*/*.config 2>/dev/null | tr '\n' ' ')
+rc=$(grep -lE '^[[:space:]]*RemoteCommand' registry/ssh/shared/*/*.config 2>/dev/null | tr '\n' ' ')
 [[ -n "$rc" ]] && note "RemoteCommand hosts (NOT valid scp/rsync targets) in: $rc"
 note "ssh/local overrides present: $(ls ssh/local/*.config 2>/dev/null | wc -l)"
 
