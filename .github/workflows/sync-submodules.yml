@@ -34,17 +34,17 @@ jobs:
         run: |
           # The runner has no SSH key, so read the private submodules over HTTPS.
           git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "git@github.com:"
-          git submodule update --init --remote registry kit
+          git submodule update --init --remote registry kit release
 
       - name: Commit and push if a pointer moved
         run: |
-          if git diff --quiet -- registry kit; then
+          if git diff --quiet -- registry kit release; then
             echo "Submodule pointers already current."
             exit 0
           fi
           git config user.name "shellrc-sync"
           git config user.email "shellrc-sync@users.noreply.github.com"
-          git add registry kit
+          git add registry kit release
           git commit -m "sync: bump submodules to main" \
             -m "registry: $(git -C registry rev-parse --short HEAD)" \
             -m "kit: $(git -C kit rev-parse --short HEAD)"
