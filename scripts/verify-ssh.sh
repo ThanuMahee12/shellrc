@@ -46,7 +46,7 @@ all_hosts() {
 machine_configs() { ls ssh/linux/*/config ssh/windows/*/config 2>/dev/null; }
 
 # The files a given machine actually consults, in Include order. Mirrors
-# _shellrc_ssh_include_files in linux/bashrc.
+# _shellrc_ssh_include_files in kit/linux/bashrc.
 include_files() {
     local pat f
     while read -r pat; do
@@ -195,9 +195,9 @@ done
 # --- 8. the bench IP-rewrite target ----------------------------------------
 say ""
 say "8. bench IP rewrite resolves to a file that actually has a HostName"
-if [[ -r linux/bashrc ]]; then
+if [[ -r kit/linux/bashrc ]]; then
     # shellcheck disable=SC1091
-    out=$(bash -c '. linux/bashrc >/dev/null 2>&1
+    out=$(bash -c '. kit/linux/bashrc >/dev/null 2>&1
         for h in sf_bench bench-dev-thanush bench-dev-stag; do
             f="$(_shellrc_host_file "$h" 2>/dev/null || echo UNRESOLVED)"
             echo "$h|$f"
@@ -210,7 +210,7 @@ if [[ -r linux/bashrc ]]; then
         else ok "$h -> ${f#"$REPO/"}"; fi
     done <<< "$out"
 else
-    note "linux/bashrc not present — skipped"
+    note "kit/linux/bashrc not present — skipped"
 fi
 
 # --- 9. informational -------------------------------------------------------

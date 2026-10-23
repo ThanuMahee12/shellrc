@@ -4,7 +4,12 @@
 # =============================================================================
 $ErrorActionPreference = 'Stop'
 
-$repoProfile = Join-Path $PSScriptRoot 'windows\Microsoft.PowerShell_profile.ps1'
+# The profile lives in the kit submodule. Fetch it on a fresh clone.
+if (-not (Test-Path (Join-Path $PSScriptRoot 'kit\windows\Microsoft.PowerShell_profile.ps1'))) {
+    git -C $PSScriptRoot submodule update --init kit
+}
+
+$repoProfile = Join-Path $PSScriptRoot 'kit\windows\Microsoft.PowerShell_profile.ps1'
 if (-not (Test-Path $repoProfile)) {
     throw "Repo profile not found at $repoProfile"
 }
@@ -14,7 +19,7 @@ $loader = @'
 #  shellrc loader  ->  real profile lives in the git repo (single source of truth)
 #  Repo: https://github.com/ThanuMahee12/shellrc
 # =============================================================================
-$shellrc = "$env:USERPROFILE\shellrc\windows\Microsoft.PowerShell_profile.ps1"
+$shellrc = "$env:USERPROFILE\shellrc\kit\windows\Microsoft.PowerShell_profile.ps1"
 if (Test-Path $shellrc) {
     . $shellrc
 } else {

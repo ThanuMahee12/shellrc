@@ -14,7 +14,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
-REPO_BASHRC="$REPO/linux/bashrc"
+# The shell helpers live in the kit submodule. Fetch it on a fresh clone.
+if [[ ! -f "$REPO/kit/linux/bashrc" ]]; then
+    git -C "$REPO" submodule update --init kit
+fi
+
+REPO_BASHRC="$REPO/kit/linux/bashrc"
 [[ -f "$REPO_BASHRC" ]] || { echo "Repo bashrc not found at $REPO_BASHRC" >&2; exit 1; }
 
 if [[ "$REPO" != "$HOME/shellrc" ]]; then
@@ -74,6 +79,14 @@ END='# <<< shellrc <<<'
 
 [[ -f "$BASHRC" ]] || touch "$BASHRC"
 
+# A loader written before the kit move still sources the removed linux/bashrc.
+# Drop its block so the append below writes the kit version in its place.
+if grep -qF "$BEGIN" "$BASHRC" && ! grep -qF 'shellrc/kit/linux/bashrc' "$BASHRC"; then
+    cp "$BASHRC" "$BASHRC.bak-$STAMP"
+    awk -v b="$BEGIN" -v e="$END" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "$BASHRC.bak-$STAMP" > "$BASHRC"
+    echo "Migrated the shellrc loader in $BASHRC to kit/ (backup: $BASHRC.bak-$STAMP)"
+fi
+
 if ! grep -qF "$BEGIN" "$BASHRC"; then
     cp "$BASHRC" "$BASHRC.bak-$STAMP"
     echo "Backed up existing bashrc -> $BASHRC.bak-$STAMP"
@@ -91,7 +104,7 @@ if ! grep -qF "$BEGIN" "$BASHRC"; then
 $BEGIN
 #  Real helpers live in the git repo (single source of truth).
 #  Repo: https://github.com/ThanuMahee12/shellrc
-shellrc="\$HOME/shellrc/linux/bashrc"
+shellrc="\$HOME/shellrc/kit/linux/bashrc"
 if [ -f "\$shellrc" ]; then
     . "\$shellrc"
 else
