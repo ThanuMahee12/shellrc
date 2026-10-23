@@ -30,17 +30,17 @@ note() { [[ $QUIET -eq 1 ]] || printf '  %s·%s %s\n' "$GRY" "$NC" "$*"; }
 # --- the host list -----------------------------------------------------------
 # Wildcard-only hosts do NOT appear in a `^Host ` grep. alchemy.config names
 # each server both literally and as a wildcard (`Host alchmy_ny5p0N
-# alchmy_ny5p0N*`), so the grep finds those 9 - but the service accounts stay
-# wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a grep alone finds 27 names and
-# silently skips 18. All 27 alchemy names are enumerated below regardless: the
+# alchmy_ny5p0N*`), so the grep finds those 10 - but the service accounts stay
+# wildcard-only (`Host alchmy_ny5p*_svcP|U`), so a grep alone finds 30 names and
+# silently skips 20. All 30 alchemy names are enumerated below regardless: the
 # literals are deduped by `sort -u`, and enumerating them means dropping a
 # literal name cannot quietly shrink this sweep.
 all_hosts() {
     grep -hE '^Host ' registry/ssh/shared/*/*.config 2>/dev/null \
         | awk '{for (i=2; i<=NF; i++) print $i}' | grep -v '[*]'
     local n
-    for n in 1 2 3 4 5 6 7 8 9; do
-        printf 'alchmy_ny5p0%s\nalchmy_ny5p0%s_svcP\nalchmy_ny5p0%s_svcU\n' "$n" "$n" "$n"
+    for n in 01 02 03 04 05 06 07 08 09 10; do
+        printf 'alchmy_ny5p%s\nalchmy_ny5p%s_svcP\nalchmy_ny5p%s_svcU\n' "$n" "$n" "$n"
     done
 }
 machine_configs() { ls ssh/linux/*/config ssh/windows/*/config 2>/dev/null; }
