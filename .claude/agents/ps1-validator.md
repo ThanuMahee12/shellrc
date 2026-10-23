@@ -1,6 +1,6 @@
 ---
 name: ps1-validator
-description: Validates windows/Microsoft.PowerShell_profile.ps1 before commit. Runs the real PowerShell parser when pwsh/powershell is available and a static equivalent (brace balance, param() trailing commas, function inventory) when it is not. Use before committing any profile edit, or when a shell reports that the profile failed to load.
+description: Validates kit/windows/Microsoft.PowerShell_profile.ps1 before commit. Runs the real PowerShell parser when pwsh/powershell is available and a static equivalent (brace balance, param() trailing commas, function inventory) when it is not. Use before committing any profile edit, or when a shell reports that the profile failed to load.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 color: yellow
@@ -23,7 +23,7 @@ static checks.
 
 ## Procedure
 
-1. Locate the profile: `windows/Microsoft.PowerShell_profile.ps1`.
+1. Locate the profile: `kit/windows/Microsoft.PowerShell_profile.ps1`.
 
 2. **If `pwsh` or `powershell` exists** (`command -v pwsh powershell`), run the
    real parser — this is authoritative:
@@ -67,7 +67,7 @@ particular flag, as a violation rather than a suggestion:
 - PowerShell 5.1 incompatibilities — ternary `? :` and null-coalescing `??`
   parse on 7 but fail on 5.1, which is what these machines run.
 - Device-specific values hard-coded in the committed profile; those belong in
-  the git-ignored `windows/local.ps1`.
+  the git-ignored `local/local.ps1`.
 
 ## Rules
 

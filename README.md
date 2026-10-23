@@ -4,7 +4,7 @@ My personal shell configuration and command-line shortcuts, versioned in one pla
 
 Includes:
 - **PowerShell** profile with helper functions (`bench`, `alc`, `sli`, `xcp`, `xrsync`, `devhub`) for connecting to and managing remote servers
-- **Bash/Linux** the same six helpers in `linux/bashrc`, shared by every Linux box
+- **Bash/Linux** the same six helpers in `kit/linux/bashrc`, shared by every Linux box
 - **SSH** config — host definitions, jump hosts, keep-alives, per machine (`ssh/windows/<PC-NAME>/config`, `ssh/linux/<LABEL>/config`), wired into `~/.ssh/config` via `Include`
 
 > ⚠️ **Private repo only.** Contains internal host IPs, usernames, and service-account names. Never make public. Private keys (`*.pem`, `id_*`) are excluded via `.gitignore` and must never be committed.
@@ -70,13 +70,13 @@ Edit the profile in the repo, then commit:
 ```powershell
 cd "$env:USERPROFILE\shellrc"
 git pull                          # pull first (multi-device)
-# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
+# edit kit\windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
 ```
 
-On Linux, edit `linux/bashrc` or a host file under `ssh/shared/` (each
+On Linux, edit `kit/linux/bashrc` or a host file under `ssh/shared/` (each
 machine's own `config` is just `Include` lines — add hosts to the matching
 shared file, never to that) and reload with
 `. ~/.bashrc`.
@@ -109,6 +109,6 @@ scripts/new-person.sh <name> --user <corporate-login>
 - **Clone to `~/shellrc` on every device** (the loader and SSH `Include` assume that path).
 - `git pull` before editing; `git commit` + `git push` after. Git is both the sync and the backup.
 - **Keys are not in the repo.** Copy them to `~/.ssh/` on each device manually: `id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`.
-- **Machine-specific settings** go in `windows/local.ps1` or `linux/local.sh` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
+- **Machine-specific settings** go in `local/local.ps1` or `local/local.sh` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
 - **Linux machine label** lives in `~/.shellrc-machine` (git-ignored), written by `install.sh`. It keys the machine's final SSH config dir and is deliberately not the hostname, which on EC2 changes with the instance's IP.
 - **SSH hosts are shared:** every machine reads the same `ssh/shared/**/*.config`, so a server-IP change reaches your other boxes on their next `git pull`. Only the Include-only `ssh/<platform>/<machine>/config` is per machine, and both installers generate it. Anything that must differ on one device goes in `ssh/local/*.config` (git-ignored).

@@ -142,7 +142,7 @@ an IP looks wrong, whether a host is obsolete, whether a comment now lies.
 
 6. **Cross-reference helpers against definitions.** Extract the host names the
    shell helpers actually use — the alias tables in
-   `windows/Microsoft.PowerShell_profile.ps1` and `linux/bashrc` if it exists —
+   `kit/windows/Microsoft.PowerShell_profile.ps1` and `kit/linux/bashrc` if it exists —
    and diff against the hosts defined in the config for that machine. A helper
    pointing at an undefined host is a guaranteed runtime failure; report it as
    such, with the `file:line` of the reference.

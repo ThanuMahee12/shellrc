@@ -66,7 +66,7 @@ shellrc/
 ```
 
 **Shell config is shared per platform; SSH config is per machine.** One
-`linux/bashrc` serves every Linux box, one `windows/…ps1` serves every PC, but
+`kit/linux/bashrc` serves every Linux box, one `windows/…ps1` serves every PC, but
 each machine gets its own `ssh/<platform>/<machine>/config`.
 
 ## The registry redesign
@@ -80,7 +80,7 @@ each machine gets its own `ssh/<platform>/<machine>/config`.
 > `agents/probe/content/plans/2026/10/11/shellrc-ssh-registry.md`.
 
 **Why.** Host data was hardcoded and duplicated: the ssh configs, about 8
-tables in `linux/bashrc` and 11 in the PowerShell profile, and the copies had
+tables in `kit/linux/bashrc` and 11 in the PowerShell profile, and the copies had
 already drifted (service-account servers, the `alc` 7-9 misprint). The redesign
 keeps every server ONCE, in S3, and generates each user's ssh config from it.
 
@@ -212,7 +212,7 @@ is set. To try it without touching your real config:
 
 ## Single source of truth — how the profile loads
 
-The real profile is **`windows/Microsoft.PowerShell_profile.ps1`** in this repo.
+The real profile is **`kit/windows/Microsoft.PowerShell_profile.ps1`** in this repo.
 The machine's actual `$PROFILE`
 (`~/OneDrive/Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1`) is a
 **3-line loader** that dot-sources the repo file. They are two separate files, NOT
@@ -228,12 +228,12 @@ profile to `*.bak-<timestamp>`).
 
 ### Linux: how the bashrc loads
 
-Same shape. The real file is **`linux/bashrc`** in this repo; `~/.bashrc` gets a
+Same shape. The real file is **`kit/linux/bashrc`** in this repo; `~/.bashrc` gets a
 guarded loader block between `# >>> shellrc >>>` and `# <<< shellrc <<<` that
 sources it. `install.sh` writes that block and is idempotent — re-running it
 after a `git pull` is a no-op.
 
-- ✅ **Always edit `linux/bashrc`.** Reload with `. ~/.bashrc`.
+- ✅ **Always edit `kit/linux/bashrc`.** Reload with `. ~/.bashrc`.
 - ❌ **Never edit `~/.bash_aliases_custom`** — the pre-repo copy of these
   helpers. It is root-owned, a generation behind, and `install.sh` comments out
   the block in `~/.bashrc` that sourced it. It is left on disk untouched.
@@ -246,7 +246,7 @@ whenever the private IP does, which would orphan the config directory.
 ## What's in the shell helpers
 
 The same helper functions exist twice — PowerShell in `windows/…ps1`, Bash in
-`linux/bashrc`. Each prints usage when called with no arguments.
+`kit/linux/bashrc`. Each prints usage when called with no arguments.
 
 | Function | Purpose |
 |----------|---------|
@@ -307,7 +307,7 @@ port a helper across.
 - **Never match SSH hosts by substring.** `grep "Host $name"` and
   `sed "/Host $name/,/HostName/"` also match longer names — `sf_bench` hits
   `sf_bench_svc_dshare_p` — and a `bench sf <ip>` built that way silently
-  rewrote two hosts, losing the second one's real IP. `linux/bashrc` uses
+  rewrote two hosts, losing the second one's real IP. `kit/linux/bashrc` uses
   exact-match `awk` helpers (`_shellrc_get_host_ip` / `_shellrc_set_host_ip`);
   keep it that way.
 - Bash helpers must survive `set -u`: use `"${1:-}"`, never a bare `"$1"`, for
@@ -420,7 +420,7 @@ Anything that truly must differ goes in `ssh/local/*.config` on that box only.
 # Windows
 cd $env:USERPROFILE\shellrc
 git pull                      # ALWAYS pull first (see multi-device below)
-# edit windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
+# edit kit\windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
@@ -431,7 +431,7 @@ Reload without restarting the shell: `. $PROFILE`.
 # Linux
 cd ~/shellrc
 git pull
-# edit linux/bashrc  or  ssh/linux/<LABEL>/config
+# edit kit/linux/bashrc  or  ssh/linux/<LABEL>/config
 git add -A
 git commit -m "tweak: <what changed>"
 git push
@@ -469,7 +469,7 @@ definitions resolve but auth fails. Never commit these.
 
 ### Per-device OVERRIDES
 Anything that must differ per machine goes in `windows\local.ps1` or
-`linux/local.sh` (both git-ignored; sourced at the end of the respective shell
+`local/local.sh` (both git-ignored; sourced at the end of the respective shell
 config if present). Examples: a machine-specific `$env:AWS_PROFILE`, extra
 aliases, a different default user. Never put device-specific values directly in
 the committed profile or bashrc.
@@ -516,15 +516,15 @@ parse), or by hand:
 ```powershell
 # Windows: parse-check the profile (catches missing commas etc.)
 $e=$null; [System.Management.Automation.Language.Parser]::ParseFile(
-  "$env:USERPROFILE\shellrc\windows\Microsoft.PowerShell_profile.ps1",[ref]$null,[ref]$e); $e
+  "$env:USERPROFILE\shellrc\kit\windows\Microsoft.PowerShell_profile.ps1",[ref]$null,[ref]$e); $e
 # Confirm functions load in a clean shell
 powershell -Command "Get-Command alc,bench,xcp,xrsync,sli,devhub"
 ```
 
 ```bash
 # Linux: syntax + confirm all six load
-bash -n linux/bashrc
-bash -c 'set -u; . linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
+bash -n kit/linux/bashrc
+bash -c 'set -u; . kit/linux/bashrc; for f in bench alc sli xcp xrsync devhub; do
   declare -F $f >/dev/null || echo "MISSING $f"; done; echo ok'
 # Host list. Each alchemy server names itself literally AND as a wildcard, so
 # grep "^Host " now finds 27 names - but the 18 _svcP/_svcU service accounts are
@@ -546,7 +546,7 @@ for h in $(hosts); do
           <(ssh -F ssh/windows/*/config -G "$h" | sort) >/dev/null || echo "DRIFT $h"
 done
 # The bench helpers must resolve their managed hosts to a real shared file
-bash -c '. linux/bashrc >/dev/null 2>&1
+bash -c '. kit/linux/bashrc >/dev/null 2>&1
   for h in sf_bench bench-dev-thanush bench-dev-stag; do
     echo "$h -> $(_shellrc_host_file "$h" || echo UNRESOLVED)"; done'
 ```

@@ -35,7 +35,7 @@ git grep -nEi 'BEGIN (RSA|OPENSSH|EC|DSA) PRIVATE KEY|password\s*=|secret\s*=|ap
 
 # The named per-device keys must all report IGNORED
 for f in id_ed25519 id_gitlab ivedha.pem ec2-pair.pem known_hosts \
-         windows/local.ps1 linux/local.sh .credentials; do
+         local/local.ps1 local/local.sh .credentials; do
   printf '%-22s %s\n' "$f" "$(git check-ignore -q "$f" && echo IGNORED || echo 'NOT IGNORED')"
 done
 ```
@@ -47,13 +47,13 @@ so a leak needs more than a follow-up commit to remove.
 ## 2. Line endings
 
 `.gitattributes` pins `*.ps1` to CRLF and `ssh/**/config`, `ssh/**/*.config`
-(the shared host files), `*.sh`, `linux/bashrc` to LF. Mixed endings break the profile on Windows and `Include` on both.
+(the shared host files), `*.sh`, `kit/linux/bashrc` to LF. Mixed endings break the profile on Windows and `Include` on both.
 
 ```bash
 for f in $(git ls-files); do
   case "$f" in
     *.ps1) want=CRLF ;;
-    ssh/*/*/config|ssh/shared/*/*.config|*.sh|linux/bashrc) want=LF ;;
+    ssh/*/*/config|ssh/shared/*/*.config|*.sh|kit/linux/bashrc) want=LF ;;
     *) continue ;;
   esac
   crlf=$(cat -A "$f" | grep -c '\^M\$'); total=$(wc -l < "$f")
@@ -96,7 +96,7 @@ concurrently.
 
 - Every host a helper references must exist in that machine's config. The
   `ssh-config-auditor` covers this; confirm it reported on it.
-- If `linux/bashrc` exists, dispatch `dotfiles-porter` to diff the two helper
+- If `kit/linux/bashrc` exists, dispatch `dotfiles-porter` to diff the two helper
   sets. Drift between them is expected over time and worth surfacing early.
 
 ## 6. Repo state

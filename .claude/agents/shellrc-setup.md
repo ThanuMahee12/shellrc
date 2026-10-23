@@ -36,7 +36,7 @@ Follow `docs/SETUP.md` → New machine. Afterwards confirm, and report each:
 2. `ssh/<platform>/<label>/config` exists and has **zero** `Host` blocks
 3. `~/.ssh/config` is the one-line Include stub
 4. `scripts/verify-ssh.sh` passes
-5. all six helpers load: `bash -c '. linux/bashrc; declare -F bench alc sli xcp xrsync devhub'`
+5. all six helpers load: `bash -c '. kit/linux/bashrc; declare -F bench alc sli xcp xrsync devhub'`
 6. the new machine config is committed
 7. the submodules are present: `git submodule status` lists `registry` and `kit`
    with a commit hash and no leading `-` (`-` means not initialised; fix with

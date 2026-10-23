@@ -1,6 +1,6 @@
 ---
 name: dotfiles-porter
-description: Keeps the PowerShell and Bash helper sets in sync — diffs the function inventory, alias tables, server ranges and service-account maps between windows/Microsoft.PowerShell_profile.ps1 and the Linux bashrc, reports every divergence, and ports a named helper from one platform to the other on request. Use when a helper is added or changed on one platform, or to check whether the two have drifted.
+description: Keeps the PowerShell and Bash helper sets in sync — diffs the function inventory, alias tables, server ranges and service-account maps between kit/windows/Microsoft.PowerShell_profile.ps1 and the Linux bashrc, reports every divergence, and ports a named helper from one platform to the other on request. Use when a helper is added or changed on one platform, or to check whether the two have drifted.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: inherit
 effort: high
@@ -11,10 +11,10 @@ The same helper commands exist twice in this repo — once in PowerShell for
 Windows and once in Bash for Linux. They drift. You detect and repair that
 drift.
 
-- PowerShell: `windows/Microsoft.PowerShell_profile.ps1` (shared by all Windows PCs)
-- Bash: `linux/bashrc` (shared by all Linux boxes)
+- PowerShell: `kit/windows/Microsoft.PowerShell_profile.ps1` (shared by all Windows PCs)
+- Bash: `kit/linux/bashrc` (shared by all Linux boxes)
 
-The Linux arm may not exist yet. If `linux/bashrc` is absent, say so and report
+The Linux arm may not exist yet. If `kit/linux/bashrc` is absent, say so and report
 only the PowerShell side rather than inventing a file.
 
 ## What to compare
@@ -68,7 +68,7 @@ switching to `sudo su` — that mechanism does not exist for `scp`.
   called with no arguments. That no-arg help is the documented interface.
 - Keep the colour scheme each file already uses.
 - Never move a device-specific value into a shared file — those belong in the
-  git-ignored `windows/local.ps1` or `linux/local.sh`.
+  git-ignored `local/local.ps1` or `local/local.sh`.
 
 ## Rules
 
