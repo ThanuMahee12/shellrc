@@ -8,7 +8,9 @@
 #
 #  Exit 0 = every check passed. Non-zero = the number of failed checks.
 #
-#  This script is the single source of truth for "is the ssh config sound".
+#  Checks the MACHINE side of the ssh config: Include wiring, drift between
+#  machines, and the bench helper. The host definitions are checked in the
+#  registry: registry/scripts/verify-hosts.sh.
 #  The ssh-config-auditor agent and /check-shellrc both call it; don't
 #  reimplement these checks by hand.
 # =============================================================================
@@ -73,21 +75,9 @@ for m in $CONFIGS; do
     if [[ -n "$miss" ]]; then bad "$m fails to parse:$miss"; else ok "$m — all $NHOSTS resolve"; fi
 done
 
-# --- 2. hosts with no HostName resolve to their own name (usually a typo) ----
+# --- 2. cross-machine drift --------------------------------------------------
 say ""
-say "2. hosts with no HostName (would try to DNS-resolve their alias)"
-FIRST_CONF="$(printf '%s\n' "$CONFIGS" | head -n1)"
-nohn=""
-for h in $HOSTS; do
-    hn=$(ssh -F "$FIRST_CONF" -G "$h" 2>/dev/null | awk '/^hostname /{print $2}')
-    # a real DNS name equal to the alias is fine (github.com, gitlab.com)
-    if [[ "$hn" == "$h" && "$h" != *.* ]]; then nohn="$nohn $h"; fi
-done
-if [[ -n "$nohn" ]]; then bad "no HostName:$nohn"; else ok "every non-DNS alias has a HostName"; fi
-
-# --- 3. cross-machine drift --------------------------------------------------
-say ""
-say "3. cross-machine drift (the whole point of registry/ssh/shared)"
+say "2. cross-machine drift (the whole point of registry/ssh/shared)"
 if [[ $NCONF -lt 2 ]]; then
     note "only $NCONF machine config present — nothing to compare"
 else
@@ -118,18 +108,18 @@ else
     else ok "all $NCONF machines resolve all $NHOSTS identically"; fi
 fi
 
-# --- 4. machine configs must hold Include lines only ------------------------
+# --- 3. machine configs must hold Include lines only ------------------------
 say ""
-say "4. machine configs are Include-only"
+say "3. machine configs are Include-only"
 for m in $CONFIGS; do
     n=$(grep -c '^Host ' "$m" 2>/dev/null || true)
     if [[ "${n:-0}" -ne 0 ]]; then bad "$m has $n Host block(s) — they belong in registry/ssh/shared/"
     else ok "$(basename "$(dirname "$m")") — 0 Host blocks"; fi
 done
 
-# --- 5. every Include target actually exists --------------------------------
+# --- 4. every Include target actually exists --------------------------------
 say ""
-say "5. Include targets resolve"
+say "4. Include targets resolve"
 for m in $CONFIGS; do
     missing=""
     while read -r pat; do
@@ -143,39 +133,7 @@ for m in $CONFIGS; do
     if [[ -n "$missing" ]]; then bad "$m includes nothing for:$missing"; else ok "$(basename "$(dirname "$m")") — all Includes present"; fi
 done
 
-# --- 6. the person layer: username declared exactly once --------------------
-say ""
-say "6. person layer"
-pu=$(grep -rhE '^[[:space:]]*User ' registry/ssh/shared/*/identity.config 2>/dev/null | awk '{print $2}' | sort -u)
-if [[ -z "$pu" ]]; then
-    bad "no registry/ssh/shared/*/identity.config defines a User"
-else
-    for u in $pu; do
-        n=$(grep -rl "User $u" registry/ssh/shared/ 2>/dev/null | wc -l)
-        if [[ "$n" -ne 1 ]]; then bad "'$u' appears in $n files under registry/ssh/shared/ — must be only <person>/identity.config"
-        else ok "'$u' declared exactly once ($(grep -rl "User $u" registry/ssh/shared/))"; fi
-    done
-fi
-# a blanket User on Host * would break the git / ec2-user / service-account hosts
-leak=$(awk '/^Host \*/{f=1;next} /^Host /{f=0} f && /^[[:space:]]*User /{print FILENAME": "$0}' registry/ssh/shared/*/*.config 2>/dev/null || true)
-if [[ -n "$leak" ]]; then bad "User set on 'Host *' — breaks every host that logs in as someone else: $leak"
-else ok "no 'User' on a 'Host *' block"; fi
-
-# --- 7. each alchemy IP declared exactly once ------------------------------
-say ""
-say "7. no duplicated IPs (the drift this layout exists to prevent)"
-dupip=$(grep -hE '^[[:space:]]*HostName ' registry/ssh/shared/work/alchemy.config 2>/dev/null | awk '{print $2}' | sort | uniq -d)
-if [[ -n "$dupip" ]]; then bad "alchemy IP declared more than once: ${dupip//$'\n'/ }"
-else ok "alchemy: $(grep -cE '^[[:space:]]*HostName ' registry/ssh/shared/work/alchemy.config) HostName lines, all distinct"; fi
-# A host appearing in SEVERAL files is by design: <person>/identity.config
-# names 9 hosts to set User, while work/*.config gives them their HostName.
-# Disjoint keywords, so nothing is shadowed. What IS a bug:
-#   a) the same Host pattern twice in ONE file  -> the second block is dead
-#   b) two shared files both setting HostName   -> the later one is dead
-for f in registry/ssh/shared/*/*.config; do
-    d=$(grep -hE '^Host ' "$f" | awk '{for(i=2;i<=NF;i++)print $i}' | sort | uniq -d)
-    [[ -n "$d" ]] && bad "${f#registry/ssh/shared/} defines the same pattern twice: ${d//$'\n'/ }"
-done
+# --- 5. shadowed HostName in a machine's included files ---
 shadow=0
 for m in $CONFIGS; do
     # only files this machine includes; a second person dir is an ALTERNATIVE,
@@ -192,9 +150,9 @@ for m in $CONFIGS; do
 done
 [[ $shadow -eq 0 ]] && ok "no shadowed Host blocks (multi-file hosts set disjoint keywords)"
 
-# --- 8. the bench IP-rewrite target ----------------------------------------
+# --- 6. the bench IP-rewrite target ----------------------------------------
 say ""
-say "8. bench IP rewrite resolves to a file that actually has a HostName"
+say "6. bench IP rewrite resolves to a file that actually has a HostName"
 if [[ -r kit/linux/bashrc ]]; then
     # shellcheck disable=SC1091
     out=$(bash -c '. kit/linux/bashrc >/dev/null 2>&1
@@ -213,9 +171,9 @@ else
     note "kit/linux/bashrc not present — skipped"
 fi
 
-# --- 9. informational -------------------------------------------------------
+# --- 7. informational -------------------------------------------------------
 say ""
-say "9. notes"
+say "7. notes"
 rc=$(grep -lE '^[[:space:]]*RemoteCommand' registry/ssh/shared/*/*.config 2>/dev/null | tr '\n' ' ')
 [[ -n "$rc" ]] && note "RemoteCommand hosts (NOT valid scp/rsync targets) in: $rc"
 note "ssh/local overrides present: $(ls ssh/local/*.config 2>/dev/null | wc -l)"
