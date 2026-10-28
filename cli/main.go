@@ -23,6 +23,8 @@ func run(args []string, stdout, stderr *os.File) int {
 	case "version", "--version":
 		fmt.Fprintln(stdout, "shellrc", version)
 		return 0
+	case "dashboard":
+		return runDashboard(stdout, stderr)
 	case "help", "-h", "--help":
 		usage(stdout)
 		return 0
@@ -38,6 +40,7 @@ func usage(w *os.File) {
 
 commands:
   version    print the version
+  dashboard  show this machine's shellrc status
   help       print this help
 
 planned (see README.md): init, generate, verify, update`)
