@@ -133,7 +133,7 @@ func renderStyled(w io.Writer, s Status, p palette) {
 	if label == "" {
 		label = "(not set)"
 	}
-	fmt.Fprintf(w, "%s %s   %s\n", p.paint(ansiBold+ansiCyan, "◆ shellrc"), p.paint(ansiDim, "v"+s.Version),
+	fmt.Fprintf(w, "%s %s   %s\n", p.paint(ansiBold, "◆ shellrc"), p.paint(ansiDim, versionLabel(s.Version)),
 		p.paint(ansiDim, s.OS+" · "+s.Arch))
 	fmt.Fprintln(w, p.paint(ansiDim, rule))
 
@@ -173,8 +173,6 @@ func renderStyled(w io.Writer, s Status, p palette) {
 	fmt.Fprintf(w, "  %s %s\n", p.paint(ansiDim, "–"), p.paint(ansiDim, "not connected yet (the Go CLI does not read SQLite yet)"))
 	fmt.Fprintln(w)
 
-	fmt.Fprintln(w, p.paint(ansiDim, rule))
-	fmt.Fprintln(w, p.paint(ansiDim, "[g] generate   [s] sync   [h] hosts   [q] quit   (keys are not wired yet)"))
 }
 
 // latest is the most recent generation time among the existing files.
@@ -186,6 +184,14 @@ func (s Status) latest() time.Time {
 		}
 	}
 	return newest
+}
+
+// versionLabel shows "dev" for development builds, and "v<version>" for releases.
+func versionLabel(v string) string {
+	if v == "dev" {
+		return "dev"
+	}
+	return "v" + v
 }
 
 func plural(n int, one, many string) string {
@@ -225,39 +231,29 @@ func runDashboard(stdout, stderr io.Writer) int {
 	return runDashboardIO(os.Stdin, stdout, stderr)
 }
 
-// runDashboardIO draws the dashboard and, when input is a terminal, waits for keys.
+// runDashboardIO draws the dashboard. On a terminal it runs the interactive Bubble Tea program;
+// otherwise it prints the dashboard once.
 func runDashboardIO(in io.Reader, stdout, stderr io.Writer) int {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintln(stderr, "shellrc: cannot find the home folder:", err)
 		return 1
 	}
-	p := palette{on: useColor(stdout)}
-	renderStyled(stdout, readStatus(home), p)
-	if !isTerminal(in) {
+	status := readStatus(home)
+	if isTerminal(in) && isTerminal(stdout) {
+		if err := runTUI(in, stdout, status); err != nil {
+			fmt.Fprintln(stderr, "shellrc:", err)
+			return 1
+		}
 		return 0
 	}
-	reader := bufio.NewReader(in)
-	for {
-		fmt.Fprint(stdout, p.paint(ansiBold, "\n> "))
-		line, err := reader.ReadString('\n')
-		if err != nil && line == "" {
-			fmt.Fprintln(stdout)
-			return 0
-		}
-		msg, quit := handleKey(line)
-		if quit {
-			return 0
-		}
-		if msg != "" {
-			fmt.Fprintln(stdout, p.paint(ansiDim, msg))
-		}
-	}
+	renderStyled(stdout, status, palette{on: useColor(stdout)})
+	return 0
 }
 
-// isTerminal reports whether the input is a console or terminal.
-func isTerminal(in io.Reader) bool {
-	f, ok := in.(*os.File)
+// isTerminal reports whether v is a console or terminal file.
+func isTerminal(v any) bool {
+	f, ok := v.(*os.File)
 	if !ok {
 		return false
 	}
