@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -39,9 +40,16 @@ func TestUnknownCommandFails(t *testing.T) {
 	}
 }
 
-func TestNoArgsPrintsUsage(t *testing.T) {
+func TestNoArgsOpensDashboard(t *testing.T) {
 	code, out, _ := capture(t)
-	if code != 0 || out == "" {
+	if code != 0 || !strings.Contains(out, "shellrc dashboard") {
 		t.Fatalf("no args: code=%d out=%q", code, out)
+	}
+}
+
+func TestHelpPrintsUsage(t *testing.T) {
+	code, out, _ := capture(t, "help")
+	if code != 0 || !strings.Contains(out, "usage: shellrc") {
+		t.Fatalf("help: code=%d out=%q", code, out)
 	}
 }

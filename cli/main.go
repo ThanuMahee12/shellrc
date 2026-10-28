@@ -16,8 +16,7 @@ func main() {
 // run dispatches one command and returns the process exit code.
 func run(args []string, stdout, stderr *os.File) int {
 	if len(args) == 0 {
-		usage(stdout)
-		return 0
+		return runDashboard(stdout, stderr)
 	}
 	switch args[0] {
 	case "version", "--version":
