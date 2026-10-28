@@ -17,7 +17,7 @@ type Status struct {
 	Home        string
 	Label       string   // contents of ~/.shellrc-machine, if present
 	ConfigDir   string   // ~/.shellrc
-	ConfigFiles []string // generated files found in ConfigDir
+	ConfigFiles []string // generated files that exist in ConfigDir
 	SSHConfig   string   // ~/.ssh/config
 	SSHIncludes bool     // ~/.ssh/config includes shellrc.config
 }
@@ -60,30 +60,96 @@ func includesShellrc(text string) bool {
 	return false
 }
 
-// renderStatus writes the dashboard as plain text.
+// ANSI styles. They are only written when the output is a colour-capable terminal.
+const (
+	ansiReset  = "\x1b[0m"
+	ansiBold   = "\x1b[1m"
+	ansiDim    = "\x1b[2m"
+	ansiCyan   = "\x1b[36m"
+	ansiGreen  = "\x1b[32m"
+	ansiYellow = "\x1b[33m"
+)
+
+type palette struct{ on bool }
+
+func (p palette) paint(code, text string) string {
+	if !p.on {
+		return text
+	}
+	return code + text + ansiReset
+}
+
+// useColor is true only for a terminal, and only when NO_COLOR is not set.
+func useColor(w io.Writer) bool {
+	if os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+const rule = "────────────────────────────────────────────────"
+
+// renderStatus writes the dashboard without colour (used by tests and by pipes).
 func renderStatus(w io.Writer, s Status) {
+	renderStyled(w, s, palette{on: false})
+}
+
+func renderStyled(w io.Writer, s Status, p palette) {
 	label := s.Label
 	if label == "" {
 		label = "(not set)"
 	}
-	fmt.Fprintln(w, "shellrc dashboard")
-	fmt.Fprintln(w, strings.Repeat("-", 40))
-	fmt.Fprintf(w, "version      %s\n", s.Version)
-	fmt.Fprintf(w, "platform     %s/%s\n", s.OS, s.Arch)
-	fmt.Fprintf(w, "machine      %s\n", label)
+	fmt.Fprintf(w, "%s %s\n", p.paint(ansiBold+ansiCyan, "◆ shellrc"), p.paint(ansiDim, "v"+s.Version))
+	fmt.Fprintln(w, p.paint(ansiDim, rule))
+
+	fmt.Fprintln(w, p.paint(ansiBold, "Machine"))
+	fmt.Fprintf(w, "  %-12s %s/%s\n", "platform", s.OS, s.Arch)
+	fmt.Fprintf(w, "  %-12s %s\n", "label", label)
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "config dir   %s\n", s.ConfigDir)
+
+	fmt.Fprintln(w, p.paint(ansiBold, "Configuration"))
+	fmt.Fprintf(w, "  %-12s %s\n", "folder", s.ConfigDir)
+	for _, name := range generated {
+		mark := tick(p, false)
+		note := "missing"
+		if contains(s.ConfigFiles, name) {
+			mark = tick(p, true)
+			note = "generated"
+		}
+		fmt.Fprintf(w, "  %s %-16s %s\n", mark, name, p.paint(ansiDim, note))
+	}
 	if len(s.ConfigFiles) == 0 {
-		fmt.Fprintln(w, "generated    none yet (run generate)")
-	} else {
-		fmt.Fprintf(w, "generated    %s\n", strings.Join(s.ConfigFiles, ", "))
+		fmt.Fprintln(w, "  "+p.paint(ansiYellow, "nothing generated yet: run generate"))
 	}
 	fmt.Fprintln(w)
+
+	fmt.Fprintln(w, p.paint(ansiBold, "SSH"))
 	if s.SSHIncludes {
-		fmt.Fprintf(w, "ssh config   %s includes shellrc.config\n", s.SSHConfig)
+		fmt.Fprintf(w, "  %s %s includes shellrc.config\n", tick(p, true), s.SSHConfig)
 	} else {
-		fmt.Fprintf(w, "ssh config   %s does not include shellrc.config\n", s.SSHConfig)
+		fmt.Fprintf(w, "  %s %s does not include shellrc.config\n", tick(p, false), s.SSHConfig)
 	}
+}
+
+func tick(p palette, ok bool) string {
+	if ok {
+		return p.paint(ansiGreen, "✓")
+	}
+	return p.paint(ansiYellow, "✗")
+}
+
+func contains(list []string, want string) bool {
+	for _, item := range list {
+		if item == want {
+			return true
+		}
+	}
+	return false
 }
 
 func runDashboard(stdout, stderr io.Writer) int {
@@ -92,6 +158,6 @@ func runDashboard(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "shellrc: cannot find the home folder:", err)
 		return 1
 	}
-	renderStatus(stdout, readStatus(home))
+	renderStyled(stdout, readStatus(home), palette{on: useColor(stdout)})
 	return 0
 }

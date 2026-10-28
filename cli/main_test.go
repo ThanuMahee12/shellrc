@@ -42,7 +42,7 @@ func TestUnknownCommandFails(t *testing.T) {
 
 func TestNoArgsOpensDashboard(t *testing.T) {
 	code, out, _ := capture(t)
-	if code != 0 || !strings.Contains(out, "shellrc dashboard") {
+	if code != 0 || !strings.Contains(out, "◆ shellrc") {
 		t.Fatalf("no args: code=%d out=%q", code, out)
 	}
 }

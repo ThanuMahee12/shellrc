@@ -13,10 +13,13 @@ func TestDashboardOnEmptyHome(t *testing.T) {
 	var out bytes.Buffer
 	renderStatus(&out, readStatus(home))
 	text := out.String()
-	for _, want := range []string{"shellrc dashboard", "machine      (not set)", "generated    none yet", "does not include shellrc.config"} {
+	for _, want := range []string{"shellrc", "(not set)", "nothing generated yet", "does not include shellrc.config", "cw.config", "missing"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in:\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "\x1b[") {
+		t.Fatalf("plain rendering must not contain ANSI codes:\n%s", text)
 	}
 }
 
@@ -36,13 +39,21 @@ func TestDashboardReadsGeneratedFilesAndInclude(t *testing.T) {
 	var out bytes.Buffer
 	renderStatus(&out, readStatus(home))
 	text := out.String()
-	for _, want := range []string{"machine      bench-dev", "generated    cw.config", "ssh config   "} {
+	for _, want := range []string{"label", "bench-dev", "cw.config", "generated", "includes shellrc.config"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in:\n%s", want, text)
 		}
 	}
-	if !strings.Contains(text, "includes shellrc.config") || strings.Contains(text, "does not include") {
-		t.Fatalf("include not detected:\n%s", text)
+	if strings.Contains(text, "does not include") || strings.Contains(text, "nothing generated yet") {
+		t.Fatalf("status wrong:\n%s", text)
+	}
+}
+
+func TestStyledRenderingUsesColour(t *testing.T) {
+	var out bytes.Buffer
+	renderStyled(&out, readStatus(t.TempDir()), palette{on: true})
+	if !strings.Contains(out.String(), "\x1b[") {
+		t.Fatalf("styled rendering should contain ANSI codes:\n%s", out.String())
 	}
 }
 
