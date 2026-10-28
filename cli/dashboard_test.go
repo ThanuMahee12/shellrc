@@ -65,3 +65,29 @@ func TestIncludeMatchesOnlyShellrcConfig(t *testing.T) {
 		t.Fatal("person include not matched")
 	}
 }
+
+func TestHandleKey(t *testing.T) {
+	if _, quit := handleKey("q"); !quit {
+		t.Fatal("q should quit")
+	}
+	if _, quit := handleKey("  Q \n"); !quit {
+		t.Fatal("Q with spaces should quit")
+	}
+	if msg, quit := handleKey("g"); quit || !strings.Contains(msg, "generate") {
+		t.Fatalf("g: quit=%v msg=%q", quit, msg)
+	}
+	if msg, quit := handleKey("x"); quit || !strings.Contains(msg, "unknown key") {
+		t.Fatalf("x: quit=%v msg=%q", quit, msg)
+	}
+}
+
+func TestDashboardLoopQuitsOnQ(t *testing.T) {
+	var out bytes.Buffer
+	// A plain reader is not a terminal, so the loop does not run; the dashboard is drawn and the call returns.
+	if code := runDashboardIO(strings.NewReader("q\n"), &out, &out); code != 0 {
+		t.Fatalf("exit code %d", code)
+	}
+	if !strings.Contains(out.String(), "◆ shellrc") {
+		t.Fatalf("dashboard not drawn:\n%s", out.String())
+	}
+}

@@ -202,12 +202,65 @@ func tick(p palette, ok bool) string {
 	return p.paint(ansiYellow, "✗")
 }
 
+// handleKey answers one key from the dashboard. It returns the message to show and whether to quit.
+// Keys that need a feature not built yet say so, rather than doing nothing.
+func handleKey(key string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(key)) {
+	case "q", "quit", "exit":
+		return "", true
+	case "g", "generate":
+		return "generate is not in the Go CLI yet: run registry/scripts/generate_config.sh", false
+	case "s", "sync":
+		return "sync is not built yet (it needs the Google Sheet source)", false
+	case "h", "hosts":
+		return "hosts need the database, which the Go CLI does not read yet", false
+	case "", "?", "help":
+		return "keys: [g] generate  [s] sync  [h] hosts  [q] quit", false
+	default:
+		return fmt.Sprintf("unknown key %q; try g, s, h or q", key), false
+	}
+}
+
 func runDashboard(stdout, stderr io.Writer) int {
+	return runDashboardIO(os.Stdin, stdout, stderr)
+}
+
+// runDashboardIO draws the dashboard and, when input is a terminal, waits for keys.
+func runDashboardIO(in io.Reader, stdout, stderr io.Writer) int {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintln(stderr, "shellrc: cannot find the home folder:", err)
 		return 1
 	}
-	renderStyled(stdout, readStatus(home), palette{on: useColor(stdout)})
-	return 0
+	p := palette{on: useColor(stdout)}
+	renderStyled(stdout, readStatus(home), p)
+	if !isTerminal(in) {
+		return 0
+	}
+	reader := bufio.NewReader(in)
+	for {
+		fmt.Fprint(stdout, p.paint(ansiBold, "\n> "))
+		line, err := reader.ReadString('\n')
+		if err != nil && line == "" {
+			fmt.Fprintln(stdout)
+			return 0
+		}
+		msg, quit := handleKey(line)
+		if quit {
+			return 0
+		}
+		if msg != "" {
+			fmt.Fprintln(stdout, p.paint(ansiDim, msg))
+		}
+	}
+}
+
+// isTerminal reports whether the input is a console or terminal.
+func isTerminal(in io.Reader) bool {
+	f, ok := in.(*os.File)
+	if !ok {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
