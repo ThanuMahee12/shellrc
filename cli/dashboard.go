@@ -8,18 +8,27 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
+
+// configFile is one generated file the dashboard reports on.
+type configFile struct {
+	Name      string
+	Exists    bool
+	Blocks    int       // "Host" blocks in the file
+	Generated time.Time // modification time of the file
+}
 
 // Status is what the dashboard shows. It is read from the machine, never changed.
 type Status struct {
 	Version     string
 	OS, Arch    string
 	Home        string
-	Label       string   // contents of ~/.shellrc-machine, if present
-	ConfigDir   string   // ~/.shellrc
-	ConfigFiles []string // generated files that exist in ConfigDir
-	SSHConfig   string   // ~/.ssh/config
-	SSHIncludes bool     // ~/.ssh/config includes shellrc.config
+	Label       string // contents of ~/.shellrc-machine, if present
+	ConfigDir   string // ~/.shellrc
+	Files       []configFile
+	SSHConfig   string // ~/.ssh/config
+	SSHIncludes bool   // ~/.ssh/config includes shellrc.config
 }
 
 var generated = []string{"cw.config", "personal.config", "shared.config", "shellrc.config"}
@@ -38,14 +47,34 @@ func readStatus(home string) Status {
 		s.Label = strings.TrimSpace(string(b))
 	}
 	for _, name := range generated {
-		if _, err := os.Stat(filepath.Join(s.ConfigDir, name)); err == nil {
-			s.ConfigFiles = append(s.ConfigFiles, name)
+		f := configFile{Name: name}
+		path := filepath.Join(s.ConfigDir, name)
+		if info, err := os.Stat(path); err == nil {
+			f.Exists = true
+			f.Generated = info.ModTime()
+			if b, err := os.ReadFile(path); err == nil {
+				f.Blocks = countHostBlocks(string(b))
+			}
 		}
+		s.Files = append(s.Files, f)
 	}
 	if b, err := os.ReadFile(s.SSHConfig); err == nil {
 		s.SSHIncludes = includesShellrc(string(b))
 	}
 	return s
+}
+
+// countHostBlocks counts the Host lines in a generated config.
+func countHostBlocks(text string) int {
+	count := 0
+	sc := bufio.NewScanner(strings.NewReader(text))
+	for sc.Scan() {
+		fields := strings.Fields(sc.Text())
+		if len(fields) > 0 && strings.EqualFold(fields[0], "host") {
+			count++
+		}
+	}
+	return count
 }
 
 // includesShellrc reports whether an ssh config has an Include line for shellrc.config.
@@ -92,7 +121,7 @@ func useColor(w io.Writer) bool {
 	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
-const rule = "────────────────────────────────────────────────"
+const rule = "────────────────────────────────────────────────────────────────────"
 
 // renderStatus writes the dashboard without colour (used by tests and by pipes).
 func renderStatus(w io.Writer, s Status) {
@@ -104,27 +133,31 @@ func renderStyled(w io.Writer, s Status, p palette) {
 	if label == "" {
 		label = "(not set)"
 	}
-	fmt.Fprintf(w, "%s %s\n", p.paint(ansiBold+ansiCyan, "◆ shellrc"), p.paint(ansiDim, "v"+s.Version))
+	fmt.Fprintf(w, "%s %s   %s\n", p.paint(ansiBold+ansiCyan, "◆ shellrc"), p.paint(ansiDim, "v"+s.Version),
+		p.paint(ansiDim, s.OS+" · "+s.Arch))
 	fmt.Fprintln(w, p.paint(ansiDim, rule))
 
-	fmt.Fprintln(w, p.paint(ansiBold, "Machine"))
-	fmt.Fprintf(w, "  %-12s %s/%s\n", "platform", s.OS, s.Arch)
+	fmt.Fprintln(w, p.paint(ansiBold, "MACHINE"))
 	fmt.Fprintf(w, "  %-12s %s\n", "label", label)
+	fmt.Fprintf(w, "  %-12s %s\n", "folder", s.ConfigDir)
 	fmt.Fprintln(w)
 
-	fmt.Fprintln(w, p.paint(ansiBold, "Configuration"))
-	fmt.Fprintf(w, "  %-12s %s\n", "folder", s.ConfigDir)
-	for _, name := range generated {
-		mark := tick(p, false)
-		note := "missing"
-		if contains(s.ConfigFiles, name) {
-			mark = tick(p, true)
-			note = "generated"
-		}
-		fmt.Fprintf(w, "  %s %-16s %s\n", mark, name, p.paint(ansiDim, note))
+	fmt.Fprintln(w, p.paint(ansiBold, "CONFIG"))
+	if len(s.Files) > 0 && s.Files[0].Exists {
+		fmt.Fprintf(w, "  %s\n", p.paint(ansiDim, "generated "+s.latest().Format("2006-01-02 15:04")))
+	} else {
+		fmt.Fprintf(w, "  %s\n", p.paint(ansiYellow, "nothing generated yet: run generate"))
 	}
-	if len(s.ConfigFiles) == 0 {
-		fmt.Fprintln(w, "  "+p.paint(ansiYellow, "nothing generated yet: run generate"))
+	for _, f := range s.Files {
+		if !f.Exists {
+			fmt.Fprintf(w, "  %s %-18s %s\n", tick(p, false), f.Name, p.paint(ansiDim, "missing"))
+			continue
+		}
+		detail := fmt.Sprintf("%d %s", f.Blocks, plural(f.Blocks, "block", "blocks"))
+		if f.Name == "shellrc.config" {
+			detail = "includes the files above"
+		}
+		fmt.Fprintf(w, "  %s %-18s %s\n", tick(p, true), f.Name, p.paint(ansiDim, detail))
 	}
 	fmt.Fprintln(w)
 
@@ -134,6 +167,32 @@ func renderStyled(w io.Writer, s Status, p palette) {
 	} else {
 		fmt.Fprintf(w, "  %s %s does not include shellrc.config\n", tick(p, false), s.SSHConfig)
 	}
+	fmt.Fprintln(w)
+
+	fmt.Fprintln(w, p.paint(ansiBold, "DATABASE"))
+	fmt.Fprintf(w, "  %s %s\n", p.paint(ansiDim, "–"), p.paint(ansiDim, "not connected yet (the Go CLI does not read SQLite yet)"))
+	fmt.Fprintln(w)
+
+	fmt.Fprintln(w, p.paint(ansiDim, rule))
+	fmt.Fprintln(w, p.paint(ansiDim, "[g] generate   [s] sync   [h] hosts   [q] quit   (keys are not wired yet)"))
+}
+
+// latest is the most recent generation time among the existing files.
+func (s Status) latest() time.Time {
+	var newest time.Time
+	for _, f := range s.Files {
+		if f.Exists && f.Generated.After(newest) {
+			newest = f.Generated
+		}
+	}
+	return newest
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 func tick(p palette, ok bool) string {
@@ -141,15 +200,6 @@ func tick(p palette, ok bool) string {
 		return p.paint(ansiGreen, "✓")
 	}
 	return p.paint(ansiYellow, "✗")
-}
-
-func contains(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
 }
 
 func runDashboard(stdout, stderr io.Writer) int {
