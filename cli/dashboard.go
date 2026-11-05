@@ -225,6 +225,10 @@ func handleKey(key string) (string, bool) {
 		return "sync is not built yet (it needs the Google Sheet source)", false
 	case "h", "hosts":
 		return "hosts need the database, which the Go CLI does not read yet", false
+	case "i", "init":
+		return "init is not in the Go CLI yet: run python -m ssh_registry.cli init in the registry folder", false
+	case "t", "settings":
+		return "settings are not built yet", false
 	case "", "?", "help":
 		return "keys: [g] generate  [s] sync  [h] hosts  [q] quit", false
 	default:

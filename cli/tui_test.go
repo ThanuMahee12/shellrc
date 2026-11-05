@@ -14,24 +14,32 @@ func press(m model, k tea.KeyMsg) model {
 
 func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
 
-func TestMenuOpensAndBack(t *testing.T) {
+func TestStartsOnTheQuestion(t *testing.T) {
 	m := newModel(Status{})
-	if m.screen != screenDashboard {
-		t.Fatal("should start on the dashboard")
-	}
-	m = press(m, runes("m"))
 	if m.screen != screenMenu {
-		t.Fatal("m should open the menu")
+		t.Fatal("should start on the question")
 	}
-	m = press(m, tea.KeyMsg{Type: tea.KeyEsc})
-	if m.screen != screenDashboard {
-		t.Fatal("esc should go back to the dashboard")
+	view := m.View()
+	for _, want := range []string{"Hey, what do you want?", "1  init", "2  generate config", "3  refresh", "4  settings"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("question view missing %q:\n%s", want, view)
+		}
 	}
 }
 
-func TestMenuCursorMovesAndStaysInRange(t *testing.T) {
-	m := press(newModel(Status{}), runes("m"))
-	m = press(m, tea.KeyMsg{Type: tea.KeyUp})
+func TestEscShowsDashboardAndMReturnsToQuestion(t *testing.T) {
+	m := press(newModel(Status{}), tea.KeyMsg{Type: tea.KeyEsc})
+	if m.screen != screenDashboard {
+		t.Fatal("esc should show the dashboard")
+	}
+	m = press(m, runes("m"))
+	if m.screen != screenMenu {
+		t.Fatal("m should return to the question")
+	}
+}
+
+func TestCursorMovesAndStaysInRange(t *testing.T) {
+	m := press(newModel(Status{}), tea.KeyMsg{Type: tea.KeyUp})
 	if m.cursor != 0 {
 		t.Fatalf("cursor should stay at the top, got %d", m.cursor)
 	}
@@ -43,49 +51,52 @@ func TestMenuCursorMovesAndStaysInRange(t *testing.T) {
 	}
 }
 
-func TestMenuSelectShowsMessage(t *testing.T) {
-	m := press(newModel(Status{}), runes("m"))
-	m = press(m, tea.KeyMsg{Type: tea.KeyDown})
-	m = press(m, tea.KeyMsg{Type: tea.KeyDown}) // Hosts
+func TestNumberKeysChooseDirectly(t *testing.T) {
+	cases := map[string]string{"1": "init", "2": "generate", "4": "settings"}
+	for number, want := range cases {
+		m := press(newModel(Status{}), runes(number))
+		if !strings.Contains(m.message, want) {
+			t.Fatalf("key %s: message %q should mention %q", number, m.message, want)
+		}
+	}
+	m := press(newModel(Status{}), runes("2"))
+	if m.cursor != 1 {
+		t.Fatalf("key 2 should move the cursor to item 2, got %d", m.cursor)
+	}
+}
+
+func TestEnterChoosesTheItemUnderTheCursor(t *testing.T) {
+	m := press(newModel(Status{}), tea.KeyMsg{Type: tea.KeyDown})
 	m = press(m, tea.KeyMsg{Type: tea.KeyEnter})
-	if !strings.Contains(m.message, "database") {
-		t.Fatalf("hosts message wrong: %q", m.message)
+	if !strings.Contains(m.message, "generate") {
+		t.Fatalf("enter on item 2 should explain generate, got %q", m.message)
 	}
 	if m.screen != screenMenu {
-		t.Fatal("choosing an action should stay on the menu")
+		t.Fatal("choosing an action should stay on the question")
 	}
 }
 
-func TestMenuQuitItemQuits(t *testing.T) {
-	m := press(newModel(Status{}), runes("m"))
-	for i := 0; i < len(menuItems)-1; i++ {
-		m = press(m, tea.KeyMsg{Type: tea.KeyDown})
+func TestRefreshRereadsStatus(t *testing.T) {
+	m := newModel(Status{Label: "stale"})
+	m = press(m, runes("3"))
+	if m.message != "status refreshed" {
+		t.Fatalf("refresh message wrong: %q", m.message)
 	}
-	m = press(m, tea.KeyMsg{Type: tea.KeyEnter})
-	if !m.quitting {
-		t.Fatal("the Quit item should quit")
+	if m.status.Label == "stale" {
+		t.Fatal("refresh should replace the status")
 	}
 }
 
-func TestDashboardKeys(t *testing.T) {
+func TestQuitKeys(t *testing.T) {
 	if m := press(newModel(Status{}), runes("q")); !m.quitting {
-		t.Fatal("q should quit")
+		t.Fatal("q should quit from the question")
 	}
 	if m := press(newModel(Status{}), tea.KeyMsg{Type: tea.KeyCtrlC}); !m.quitting {
 		t.Fatal("ctrl+c should quit")
 	}
-	if m := press(newModel(Status{}), runes("g")); !strings.Contains(m.message, "generate") {
-		t.Fatalf("g message wrong: %q", m.message)
-	}
-}
-
-func TestMenuViewShowsItemsAndCursor(t *testing.T) {
-	m := press(newModel(Status{}), runes("m"))
-	view := m.View()
-	for _, want := range []string{"Generate config", "Sync", "Hosts", "Quit", "❯"} {
-		if !strings.Contains(view, want) {
-			t.Fatalf("menu view missing %q:\n%s", want, view)
-		}
+	d := press(newModel(Status{}), tea.KeyMsg{Type: tea.KeyEsc})
+	if m := press(d, runes("q")); !m.quitting {
+		t.Fatal("q should quit from the dashboard")
 	}
 }
 
