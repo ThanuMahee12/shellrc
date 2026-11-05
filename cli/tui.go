@@ -155,6 +155,13 @@ var (
 	messageStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
 )
 
+// headerBox is the opening box: the name and version inside a rounded border, with the platform below.
+func headerBox(s Status) string {
+	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color("6")).Padding(0, 2)
+	title := titleStyle.Render("◆ shellrc") + " " + dimStyle.Render(versionLabel(s.Version))
+	return box.Render(title) + "\n" + dimStyle.Render(s.OS+" · "+s.Arch) + "\n"
+}
+
 // View draws the current screen, the last message, and the key bar for that screen.
 func (m model) View() string {
 	if m.quitting {
@@ -163,8 +170,8 @@ func (m model) View() string {
 	var b strings.Builder
 	var bar barKeys
 	if m.screen == screenMenu {
-		b.WriteString(titleStyle.Render("◆ shellrc") + dimStyle.Render("  menu") + "\n")
-		b.WriteString(dimStyle.Render(rule) + "\n\n")
+		b.WriteString(headerBox(m.status) + "\n")
+		b.WriteString(dimStyle.Render("menu") + "\n\n")
 		for i, item := range menuItems {
 			cursor, name := "  ", item.title
 			if i == m.cursor {
@@ -174,7 +181,8 @@ func (m model) View() string {
 		}
 		bar = barKeys{m.keys.Up, m.keys.Down, m.keys.Select, m.keys.Back, m.keys.Quit}
 	} else {
-		renderStyled(&b, m.status, palette{on: true})
+		b.WriteString(headerBox(m.status) + "\n")
+		renderStyled(&b, m.status, palette{on: true, skipHeader: true})
 		bar = barKeys{m.keys.Menu, m.keys.Generate, m.keys.Sync, m.keys.Hosts, m.keys.Quit}
 	}
 	if m.message != "" {

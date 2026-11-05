@@ -99,7 +99,10 @@ const (
 	ansiYellow = "\x1b[33m"
 )
 
-type palette struct{ on bool }
+type palette struct {
+	on         bool
+	skipHeader bool // the TUI draws its own boxed header
+}
 
 func (p palette) paint(code, text string) string {
 	if !p.on {
@@ -133,9 +136,11 @@ func renderStyled(w io.Writer, s Status, p palette) {
 	if label == "" {
 		label = "(not set)"
 	}
-	fmt.Fprintf(w, "%s %s   %s\n", p.paint(ansiBold, "◆ shellrc"), p.paint(ansiDim, versionLabel(s.Version)),
-		p.paint(ansiDim, s.OS+" · "+s.Arch))
-	fmt.Fprintln(w, p.paint(ansiDim, rule))
+	if !p.skipHeader {
+		fmt.Fprintf(w, "%s %s   %s\n", p.paint(ansiBold, "◆ shellrc"), p.paint(ansiDim, versionLabel(s.Version)),
+			p.paint(ansiDim, s.OS+" · "+s.Arch))
+		fmt.Fprintln(w, p.paint(ansiDim, rule))
+	}
 
 	fmt.Fprintln(w, p.paint(ansiBold, "MACHINE"))
 	fmt.Fprintf(w, "  %-12s %s\n", "label", label)

@@ -88,3 +88,12 @@ func TestMenuViewShowsItemsAndCursor(t *testing.T) {
 		}
 	}
 }
+
+func TestHeaderBoxShowsNameAndVersion(t *testing.T) {
+	box := headerBox(Status{Version: "1.2.3", OS: "windows", Arch: "amd64"})
+	for _, want := range []string{"╭", "╰", "shellrc", "v1.2.3", "windows · amd64"} {
+		if !strings.Contains(box, want) {
+			t.Fatalf("box missing %q:\n%s", want, box)
+		}
+	}
+}
