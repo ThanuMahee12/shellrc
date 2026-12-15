@@ -24,10 +24,13 @@ func addCmd() *cobra.Command {
 			"goes through --set Key=Value (repeatable), e.g. --set ForwardAgent=yes.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
+			if ns == "" {
+				ns = env.Settings.General.DefaultNamespace
+			}
 			if !model.ValidName(args[0]) {
 				return fmt.Errorf("invalid alias %q (use letters, digits, . - _)", args[0])
 			}
-			if ns != "" && !model.ValidName(ns) {
+			if !model.ValidName(ns) {
 				return fmt.Errorf("invalid namespace %q (use letters, digits, . - _)", ns)
 			}
 			h := model.Host{Alias: args[0], Namespace: ns}
@@ -63,7 +66,7 @@ func addCmd() *cobra.Command {
 		},
 	}
 	f := c.Flags()
-	f.StringVar(&ns, "ns", "default", "namespace -> ~/.ssh/.shellrc/<ns>.config")
+	f.StringVar(&ns, "ns", "", "namespace (default: general.default_namespace from settings)")
 	f.StringVar(&host, "host", "", "HostName (IP or DNS)")
 	f.StringVar(&user, "user", "", "User")
 	f.IntVar(&port, "port", 0, "Port")
