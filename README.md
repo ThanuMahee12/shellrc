@@ -128,18 +128,18 @@ git submodule update --init           # fetch the release-tools submodule
 ```
 
 Branch off `staging`, build + vet on a machine where Go runs, then open a PR into
-`main`. Full details in [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+`main`. Full details in [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 
 ## Project docs
 
 | Doc | What it covers |
 |-----|----------------|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, architecture, invariants |
-| [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Branching & day-to-day Git |
-| [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md) | Branch naming & strategy |
-| [COMMIT_CONVENTION.md](COMMIT_CONVENTION.md) | Commit message standards |
-| [CHANGELOG.md](CHANGELOG.md) | Version history |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Contributor behavior |
+| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Dev setup, architecture, invariants |
+| [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) | Branching & day-to-day Git |
+| [docs/BRANCHING_STRATEGY.md](docs/BRANCHING_STRATEGY.md) | Branch naming & strategy |
+| [docs/COMMIT_CONVENTION.md](docs/COMMIT_CONVENTION.md) | Commit message standards |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Version history |
+| [docs/CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md) | Contributor behavior |
 | [LICENSE.md](LICENSE.md) | License (proprietary) |
 | [CLAUDE.md](CLAUDE.md) | Working notes for Claude Code |
 

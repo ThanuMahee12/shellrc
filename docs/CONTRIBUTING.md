@@ -3,7 +3,7 @@
 Thanks for working on shellrc. This is a private project; keep it private and
 never paste its contents into external services.
 
-For the full design rationale and invariants, read [CLAUDE.md](CLAUDE.md) — this
+For the full design rationale and invariants, read [CLAUDE.md](../CLAUDE.md) — this
 file is the short version for getting set up and making changes.
 
 ## Prerequisites

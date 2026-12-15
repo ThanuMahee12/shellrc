@@ -75,9 +75,13 @@ shellrc/
 ├── .github/workflows/
 │   ├── release                   # submodule (ThanuMahee12/release-tools)
 │   └── sync-submodules.yml
-├── README.md
+├── docs/                         # CONTRIBUTING, GIT_WORKFLOW, COMMIT_CONVENTION,
+│                                 #   BRANCHING_STRATEGY, CHANGELOG, CODE_OF_CONDUCT,
+│                                 #   PULL_REQUEST_TEMPLATE, ISSUE_TEMPLATE
+├── README.md                     # root (landing page)
+├── LICENSE.md                    # root (proprietary)
 ├── .gitattributes / .gitignore / .gitmodules
-└── CLAUDE.md                     # this file
+└── CLAUDE.md                     # root — this file (auto-loaded by Claude Code)
 ```
 
 ### Layering (one direction, no cycles)
