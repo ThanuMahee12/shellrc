@@ -59,6 +59,7 @@ func newRoot() *cobra.Command {
 		rmCmd(),
 		mvCmd(),
 		cpCmd(),
+		importCmd(),
 	)
 	return root
 }

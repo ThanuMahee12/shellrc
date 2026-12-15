@@ -176,6 +176,43 @@ func (e *Env) UnsetDirective(alias, keyword string) (bool, error) {
 	return removed, e.Generate()
 }
 
+// ImportConfig parses an existing ssh config file and stores its concrete Host
+// blocks under the given namespace, then regenerates. Existing hosts are left
+// alone unless force is set. Returns how many were imported and skipped.
+func (e *Env) ImportConfig(path, namespace string, force bool) (imported, skipped int, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer f.Close()
+
+	hosts, err := sshconfig.Parse(f)
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, h := range hosts {
+		if namespace != "" {
+			h.Namespace = namespace
+		}
+		if !force {
+			if _, exists, e := e.Store.Get(h.Alias); e != nil {
+				return imported, skipped, e
+			} else if exists {
+				skipped++
+				continue
+			}
+		}
+		if e := e.Store.Save(h); e != nil {
+			return imported, skipped, e
+		}
+		imported++
+	}
+	if err := e.Generate(); err != nil {
+		return imported, skipped, err
+	}
+	return imported, skipped, nil
+}
+
 // wireSSHInclude ensures ~/.ssh/config contains the glob Include that pulls in
 // every namespace file. Returns whether a line was added. Idempotent.
 func (e *Env) wireSSHInclude() (bool, error) {
