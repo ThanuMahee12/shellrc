@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ThanuMahee12/shellrc/internal/logx"
 	"github.com/ThanuMahee12/shellrc/internal/model"
 	"github.com/ThanuMahee12/shellrc/internal/paths"
 	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
@@ -36,6 +37,9 @@ func Ensure(version string) (*Env, error) {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("create %s: %w", home, err)
 	}
+	if err := logx.Init(logx.Options{Dir: paths.LogsDir(home)}); err != nil {
+		return nil, fmt.Errorf("init event log: %w", err)
+	}
 
 	st, err := store.Open(paths.DB(home))
 	if err != nil {
@@ -48,11 +52,13 @@ func Ensure(version string) (*Env, error) {
 		return nil, fmt.Errorf("cache system info: %w", err)
 	}
 
+	logx.Event("startup", "version", version, "os", sys.OS, "arch", sys.Arch)
 	return &Env{Home: home, Store: st, Sys: sys, Version: version}, nil
 }
 
-// Close releases resources held by the environment.
+// Close releases resources held by the environment and flushes the event log.
 func (e *Env) Close() error {
+	defer logx.Close()
 	if e.Store != nil {
 		return e.Store.Close()
 	}
@@ -130,6 +136,7 @@ func (e *Env) SaveHost(h model.Host) error {
 	if err := e.Store.Save(h); err != nil {
 		return err
 	}
+	logx.Event("host.save", "alias", h.Alias, "namespace", h.Namespace, "directives", len(h.Directives))
 	return e.Generate()
 }
 
@@ -139,6 +146,7 @@ func (e *Env) DeleteHost(alias string) (bool, error) {
 	if err != nil || !ok {
 		return ok, err
 	}
+	logx.Event("host.delete", "alias", alias)
 	return ok, e.Generate()
 }
 
@@ -207,6 +215,7 @@ func (e *Env) ImportConfig(path, namespace string, force bool) (imported, skippe
 		}
 		imported++
 	}
+	logx.Event("import", "path", path, "namespace", namespace, "imported", imported, "skipped", skipped)
 	if err := e.Generate(); err != nil {
 		return imported, skipped, err
 	}

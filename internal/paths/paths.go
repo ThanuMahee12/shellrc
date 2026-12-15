@@ -40,6 +40,10 @@ func Home() (string, error) {
 // DB is the SQLite store path inside the program home.
 func DB(home string) string { return filepath.Join(home, "shellrc.db") }
 
+// LogsDir is where shellrc writes its rotating JSONL event log
+// (~/.shellrc/logs).
+func LogsDir(home string) string { return filepath.Join(home, "logs") }
+
 // SSHDir returns the user's ~/.ssh directory.
 func SSHDir() (string, error) {
 	h, err := os.UserHomeDir()
