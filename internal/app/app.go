@@ -37,7 +37,10 @@ func Ensure(version string) (*Env, error) {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("create %s: %w", home, err)
 	}
-	if err := logx.Init(logx.Options{Dir: paths.LogsDir(home)}); err != nil {
+	if err := logx.Init(logx.Options{
+		Dir:        paths.LogsDir(home),
+		ArchiveDir: paths.LogsArchiveDir(home),
+	}); err != nil {
 		return nil, fmt.Errorf("init event log: %w", err)
 	}
 

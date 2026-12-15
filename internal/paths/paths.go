@@ -44,6 +44,10 @@ func DB(home string) string { return filepath.Join(home, "shellrc.db") }
 // (~/.shellrc/logs).
 func LogsDir(home string) string { return filepath.Join(home, "logs") }
 
+// LogsArchiveDir is where rotated logs are gzip'd under dated subfolders
+// (~/.shellrc/logs/archives/YYYY/YYYYMMDD) by the rotator.
+func LogsArchiveDir(home string) string { return filepath.Join(home, "logs", "archives") }
+
 // SSHDir returns the user's ~/.ssh directory.
 func SSHDir() (string, error) {
 	h, err := os.UserHomeDir()
