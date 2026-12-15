@@ -1,9 +1,9 @@
 // Package logx is shellrc's reusable structured event log. It writes JSONL
-// records (one JSON object per line) to ~/.shellrc/logs/event_log.log, rotating
-// at a size threshold into a gzip'd, date-partitioned archive tree
-// (~/.shellrc/logs/archives/YYYY/YYYYMMDD/event_log-<ts>.log.gz) with age-based
-// retention. Package-level helpers let any code just call logx.Info / logx.Event
-// without threading a logger through.
+// records (one JSON object per line) to ~/.shellrc/logs/event_log.jsonl,
+// rotating at a size threshold into a gzip'd, date-partitioned archive tree
+// (~/.shellrc/logs/archives/YYYY/YYYYMMDD/event_log-<ts>.jsonl.gz) with
+// age-based retention. Package-level helpers let any code just call logx.Info /
+// logx.Event without threading a logger through.
 //
 //	logx.Event("host.save", "alias", "web1", "namespace", "work")
 //	// -> {"time":"...","level":"INFO","msg":"host.save","event":"host.save",
@@ -36,7 +36,7 @@ var (
 // Init points the event log at Dir and installs the rotating JSONL handler.
 func Init(opts Options) error {
 	if opts.FileName == "" {
-		opts.FileName = "event_log.log"
+		opts.FileName = "event_log.jsonl"
 	}
 	if opts.MaxSizeMB == 0 {
 		opts.MaxSizeMB = 100
