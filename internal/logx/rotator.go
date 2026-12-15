@@ -23,7 +23,7 @@ import (
 type rotator struct {
 	mu       sync.Mutex
 	dir      string        // active log directory
-	name     string        // active file name, e.g. "event_log.log"
+	name     string        // active file name, e.g. "event_log.jsonl"
 	archive  string        // archive root, e.g. ".../logs/archives"
 	maxBytes int64         // rotate threshold
 	maxAge   time.Duration // archive retention (<=0 disables pruning)

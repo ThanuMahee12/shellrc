@@ -21,7 +21,7 @@ import (
 type Options struct {
 	Dir        string     // active log directory (required), e.g. ~/.shellrc/logs
 	ArchiveDir string     // archive root (default: Dir/archives)
-	FileName   string     // default "event_log.log"
+	FileName   string     // default "event_log.jsonl"
 	MaxSizeMB  int        // rotate once the file exceeds this (default 100 MB)
 	MaxAgeDays int        // drop archived files older than this (default 30)
 	Level      slog.Level // minimum level (default Info)
