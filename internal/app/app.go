@@ -12,18 +12,20 @@ import (
 	"github.com/ThanuMahee12/shellrc/internal/logx"
 	"github.com/ThanuMahee12/shellrc/internal/model"
 	"github.com/ThanuMahee12/shellrc/internal/paths"
+	"github.com/ThanuMahee12/shellrc/internal/settings"
 	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
 	"github.com/ThanuMahee12/shellrc/internal/store"
 	"github.com/ThanuMahee12/shellrc/internal/system"
 )
 
-// Env is a ready-to-use shellrc environment: the program home exists, the store
-// is open and migrated, and the machine's system info has been detected.
+// Env is a ready-to-use shellrc environment: the program home exists, settings
+// are loaded, the store is open and migrated, and the system info is detected.
 type Env struct {
-	Home    string // ~/.shellrc (program assets)
-	Store   *store.Store
-	Sys     system.Info
-	Version string
+	Home     string // ~/.shellrc (program assets)
+	Store    *store.Store
+	Sys      system.Info
+	Settings settings.Settings
+	Version  string
 }
 
 // Ensure is the guard run at the start of EVERY command. It self-heals a
@@ -37,7 +39,21 @@ func Ensure(version string) (*Env, error) {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return nil, fmt.Errorf("create %s: %w", home, err)
 	}
-	if err := logx.Init(logx.Options{Dir: paths.LogsDir(home)}); err != nil {
+
+	// Load (generating on first run) ~/.shellrc/settings.toml, then start the
+	// event log from it.
+	cfg, err := settings.Load(paths.Settings(home))
+	if err != nil {
+		return nil, fmt.Errorf("load settings: %w", err)
+	}
+	if err := logx.Init(logx.Options{
+		Dir:        cfg.LogDir(home),
+		FileName:   cfg.Log.File,
+		MaxSizeMB:  cfg.Log.MaxSizeMB,
+		MaxBackups: cfg.Log.MaxBackups,
+		MaxAgeDays: cfg.Log.RetentionDays,
+		Compress:   cfg.Log.Compress,
+	}); err != nil {
 		return nil, fmt.Errorf("init event log: %w", err)
 	}
 
@@ -53,7 +69,7 @@ func Ensure(version string) (*Env, error) {
 	}
 
 	logx.Event("startup", "version", version, "os", sys.OS, "arch", sys.Arch)
-	return &Env{Home: home, Store: st, Sys: sys, Version: version}, nil
+	return &Env{Home: home, Store: st, Sys: sys, Settings: cfg, Version: version}, nil
 }
 
 // Close releases resources held by the environment and flushes the event log.
@@ -104,11 +120,16 @@ func (e *Env) Generate() error {
 	if err != nil {
 		return err
 	}
+	authLevel := e.Settings.SSH.AuthLogLevel // optional default LogLevel (off when empty)
+
 	keep := make(map[string]bool, len(namespaces))
 	for _, ns := range namespaces {
 		hosts, err := e.Store.List(ns)
 		if err != nil {
 			return err
+		}
+		if authLevel != "" {
+			hosts = applyDefaultLogLevel(hosts, authLevel)
 		}
 		path := paths.NamespaceConfig(configDir, ns)
 		if err := os.WriteFile(path, []byte(sshconfig.RenderNamespace(ns, hosts)), 0o600); err != nil {
@@ -127,6 +148,17 @@ func (e *Env) Generate() error {
 		}
 	}
 	return nil
+}
+
+// applyDefaultLogLevel appends `LogLevel <level>` to each host that does not
+// already set its own LogLevel. Used for the optional ssh auth-logging feature.
+func applyDefaultLogLevel(hosts []model.Host, level string) []model.Host {
+	for i := range hosts {
+		if hosts[i].Get("LogLevel") == "" {
+			hosts[i].Directives = append(hosts[i].Directives, model.Directive{Keyword: "LogLevel", Value: level})
+		}
+	}
+	return hosts
 }
 
 // --- host operations: each mutates the store, then regenerates config files ---
@@ -270,7 +302,9 @@ func (e *Env) Status() error {
 
 	fmt.Printf("shellrc %s\n", e.Version)
 	fmt.Printf("  program home : %s\n", e.Home)
+	fmt.Printf("  settings     : %s\n", paths.Settings(e.Home))
 	fmt.Printf("  store        : %s\n", paths.DB(e.Home))
+	fmt.Printf("  logs         : %s\n", e.Settings.LogDir(e.Home))
 	fmt.Printf("  ssh configs  : %s\n", configDir)
 	fmt.Printf("  os           : %s/%s", e.Sys.OS, e.Sys.Arch)
 	if e.Sys.Distro != "" {

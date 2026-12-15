@@ -40,6 +40,9 @@ func Home() (string, error) {
 // DB is the SQLite store path inside the program home.
 func DB(home string) string { return filepath.Join(home, "shellrc.db") }
 
+// Settings is the user-editable TOML settings file (~/.shellrc/settings.toml).
+func Settings(home string) string { return filepath.Join(home, "settings.toml") }
+
 // LogsDir is where shellrc writes its rotating JSONL event log
 // (~/.shellrc/logs). Rotated files are gzip'd beside it as
 // event_log-<timestamp>.jsonl.gz.

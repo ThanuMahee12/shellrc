@@ -3,6 +3,8 @@ module github.com/ThanuMahee12/shellrc
 go 1.23
 
 require (
+	// TOML for ~/.shellrc/settings.toml.
+	github.com/BurntSushi/toml v1.4.0
 	// Robust ssh_config parsing and serialization (quoting, =, Match, Include).
 	github.com/kevinburke/ssh_config v1.2.0
 	github.com/spf13/cobra v1.8.1

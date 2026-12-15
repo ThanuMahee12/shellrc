@@ -26,6 +26,7 @@ type Options struct {
 	MaxSizeMB  int        // rotate once the file exceeds this (default 100 MB)
 	MaxBackups int        // cap rotated files kept (default 0 = unlimited)
 	MaxAgeDays int        // drop rotated files older than this (default 30)
+	Compress   bool       // gzip rotated files (.jsonl.gz)
 	Level      slog.Level // minimum level (default Info)
 }
 
@@ -56,7 +57,7 @@ func Init(opts Options) error {
 		MaxSize:    opts.MaxSizeMB,
 		MaxBackups: opts.MaxBackups,
 		MaxAge:     opts.MaxAgeDays,
-		Compress:   true,
+		Compress:   opts.Compress,
 	}
 	logger = slog.New(slog.NewJSONHandler(current, &slog.HandlerOptions{Level: opts.Level}))
 	return nil
