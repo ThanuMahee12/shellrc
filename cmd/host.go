@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ThanuMahee12/shellrc/internal/model"
 	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
-	"github.com/ThanuMahee12/shellrc/internal/store"
 
 	"github.com/spf13/cobra"
 )
@@ -24,10 +24,16 @@ func addCmd() *cobra.Command {
 			"goes through --set Key=Value (repeatable), e.g. --set ForwardAgent=yes.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			h := store.Host{Alias: args[0], Namespace: ns}
+			if !model.ValidName(args[0]) {
+				return fmt.Errorf("invalid alias %q (use letters, digits, . - _)", args[0])
+			}
+			if ns != "" && !model.ValidName(ns) {
+				return fmt.Errorf("invalid namespace %q (use letters, digits, . - _)", ns)
+			}
+			h := model.Host{Alias: args[0], Namespace: ns}
 			add := func(k, v string) {
 				if v != "" {
-					h.Directives = append(h.Directives, store.Directive{Keyword: k, Value: v})
+					h.Directives = append(h.Directives, model.Directive{Keyword: k, Value: v})
 				}
 			}
 			add("HostName", host)
@@ -42,7 +48,7 @@ func addCmd() *cobra.Command {
 				if !ok || strings.TrimSpace(k) == "" {
 					return fmt.Errorf("--set expects Key=Value, got %q", kv)
 				}
-				h.Directives = append(h.Directives, store.Directive{
+				h.Directives = append(h.Directives, model.Directive{
 					Keyword: strings.TrimSpace(k), Value: strings.TrimSpace(v),
 				})
 			}

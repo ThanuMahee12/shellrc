@@ -7,11 +7,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ThanuMahee12/shellrc/internal/store"
+	"github.com/ThanuMahee12/shellrc/internal/model"
 )
 
 // RenderHost renders a single "Host" block with all of its directives, in order.
-func RenderHost(h store.Host) string {
+func RenderHost(h model.Host) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Host %s\n", h.Alias)
 	for _, d := range h.Directives {
@@ -28,8 +28,8 @@ func RenderHost(h store.Host) string {
 
 // RenderNamespace renders all hosts of a namespace as a complete config file,
 // hosts sorted by alias for stable diffs.
-func RenderNamespace(namespace string, hosts []store.Host) string {
-	sorted := make([]store.Host, len(hosts))
+func RenderNamespace(namespace string, hosts []model.Host) string {
+	sorted := make([]model.Host, len(hosts))
 	copy(sorted, hosts)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Alias < sorted[j].Alias })
 

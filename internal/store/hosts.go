@@ -3,12 +3,13 @@ package store
 import (
 	"database/sql"
 	"fmt"
-	"strings"
+
+	"github.com/ThanuMahee12/shellrc/internal/model"
 )
 
 // Save creates or replaces a host (keyed by alias) and its directives in one
 // transaction. On update, directives are fully replaced with the supplied set.
-func (s *Store) Save(h Host) error {
+func (s *Store) Save(h model.Host) error {
 	if h.Namespace == "" {
 		h.Namespace = "default"
 	}
@@ -43,7 +44,7 @@ func (s *Store) Save(h Host) error {
 	}
 
 	for i, d := range h.Directives {
-		if strings.TrimSpace(d.Keyword) == "" {
+		if d.Keyword == "" {
 			continue
 		}
 		if _, e := tx.Exec(`INSERT INTO host_directives (host_id, seq, keyword, value) VALUES (?, ?, ?, ?)`,
@@ -55,19 +56,19 @@ func (s *Store) Save(h Host) error {
 }
 
 // Get loads one host (with its directives) by alias.
-func (s *Store) Get(alias string) (Host, bool, error) {
-	var h Host
+func (s *Store) Get(alias string) (model.Host, bool, error) {
+	var h model.Host
 	err := s.db.QueryRow(`SELECT id, alias, namespace, note FROM hosts WHERE alias = ?`, alias).
 		Scan(&h.ID, &h.Alias, &h.Namespace, &h.Note)
 	if err == sql.ErrNoRows {
-		return Host{}, false, nil
+		return model.Host{}, false, nil
 	}
 	if err != nil {
-		return Host{}, false, err
+		return model.Host{}, false, err
 	}
 	ds, err := s.directives(h.ID)
 	if err != nil {
-		return Host{}, false, err
+		return model.Host{}, false, err
 	}
 	h.Directives = ds
 	return h, true, nil
@@ -75,7 +76,7 @@ func (s *Store) Get(alias string) (Host, bool, error) {
 
 // List returns hosts, optionally filtered to one namespace (empty = all), each
 // with its directives loaded, ordered by namespace then alias.
-func (s *Store) List(namespace string) ([]Host, error) {
+func (s *Store) List(namespace string) ([]model.Host, error) {
 	q := `SELECT id, alias, namespace, note FROM hosts`
 	var args []any
 	if namespace != "" {
@@ -90,9 +91,9 @@ func (s *Store) List(namespace string) ([]Host, error) {
 	}
 	defer rows.Close()
 
-	var hosts []Host
+	var hosts []model.Host
 	for rows.Next() {
-		var h Host
+		var h model.Host
 		if err := rows.Scan(&h.ID, &h.Alias, &h.Namespace, &h.Note); err != nil {
 			return nil, err
 		}
@@ -158,8 +159,8 @@ func (s *Store) Copy(alias, newAlias, newNamespace string) error {
 	return s.Save(h)
 }
 
-// SetDirective sets keyword to value on a host, replacing the first existing
-// occurrence (case-insensitive) or appending if absent. Supports any attribute.
+// SetDirective sets keyword to value on a host (replacing the first occurrence
+// or appending). Supports any SSH attribute.
 func (s *Store) SetDirective(alias, keyword, value string) error {
 	h, ok, err := s.Get(alias)
 	if err != nil {
@@ -168,22 +169,7 @@ func (s *Store) SetDirective(alias, keyword, value string) error {
 	if !ok {
 		return fmt.Errorf("no host named %q", alias)
 	}
-	var out []Directive
-	replaced := false
-	for _, d := range h.Directives {
-		if strings.EqualFold(d.Keyword, keyword) {
-			if !replaced {
-				out = append(out, Directive{Keyword: keyword, Value: value})
-				replaced = true
-			}
-			continue
-		}
-		out = append(out, d)
-	}
-	if !replaced {
-		out = append(out, Directive{Keyword: keyword, Value: value})
-	}
-	h.Directives = out
+	h.Set(keyword, value)
 	return s.Save(h)
 }
 
@@ -197,19 +183,9 @@ func (s *Store) UnsetDirective(alias, keyword string) (bool, error) {
 	if !ok {
 		return false, fmt.Errorf("no host named %q", alias)
 	}
-	var out []Directive
-	removed := false
-	for _, d := range h.Directives {
-		if strings.EqualFold(d.Keyword, keyword) {
-			removed = true
-			continue
-		}
-		out = append(out, d)
-	}
-	if !removed {
+	if !h.Unset(keyword) {
 		return false, nil
 	}
-	h.Directives = out
 	return true, s.Save(h)
 }
 
@@ -232,15 +208,15 @@ func (s *Store) Namespaces() ([]string, error) {
 }
 
 // directives loads a host's ordered directive list.
-func (s *Store) directives(hostID int64) ([]Directive, error) {
+func (s *Store) directives(hostID int64) ([]model.Directive, error) {
 	rows, err := s.db.Query(`SELECT keyword, value FROM host_directives WHERE host_id=? ORDER BY seq`, hostID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var ds []Directive
+	var ds []model.Directive
 	for rows.Next() {
-		var d Directive
+		var d model.Directive
 		if err := rows.Scan(&d.Keyword, &d.Value); err != nil {
 			return nil, err
 		}

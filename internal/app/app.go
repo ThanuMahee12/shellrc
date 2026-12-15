@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/ThanuMahee12/shellrc/internal/model"
 	"github.com/ThanuMahee12/shellrc/internal/paths"
 	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
 	"github.com/ThanuMahee12/shellrc/internal/store"
@@ -125,7 +126,7 @@ func (e *Env) Generate() error {
 // --- host operations: each mutates the store, then regenerates config files ---
 
 // SaveHost creates or replaces a host, then regenerates.
-func (e *Env) SaveHost(h store.Host) error {
+func (e *Env) SaveHost(h model.Host) error {
 	if err := e.Store.Save(h); err != nil {
 		return err
 	}
