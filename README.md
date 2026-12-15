@@ -1,114 +1,124 @@
-# shellrc
+# shellrc 🐚
 
-My personal shell configuration and command-line shortcuts, versioned in one place and shared across machines.
+An interactive, OS-aware CLI for managing your **SSH config** — one source of
+truth, generated into the files OpenSSH actually reads, the same way on Windows
+and Linux.
 
-Includes:
-- **PowerShell** profile with helper functions (`bench`, `alc`, `sli`, `xcp`, `xrsync`, `devhub`) for connecting to and managing remote servers
-- **Bash/Linux** the same six helpers in `kit/linux/bashrc`, shared by every Linux box
-- **SSH** config — host definitions, jump hosts, keep-alives, per machine (`ssh/windows/<PC-NAME>/config`, `ssh/linux/<LABEL>/config`), wired into `~/.ssh/config` via `Include`
+> 🚧 **Work in progress.** Phase 1 (SSH config management) is implemented but has
+> not been compiled yet — see [Status](#status). Phase 2 (connection shortcuts)
+> is not built.
+>
+> 🔒 **Private repo.** Intended to manage access to internal company
+> infrastructure — keep it private.
 
-> ⚠️ **Private repo only.** Contains internal host IPs, usernames, and service-account names. Never make public. Private keys (`*.pem`, `id_*`) are excluded via `.gitignore` and must never be committed.
+## What it does
 
-## Layout
+You describe each host once; shellrc stores it in a local database and generates
+OpenSSH config files that `~/.ssh/config` Includes. No more hand-editing `Host`
+blocks.
+
+- **Every SSH attribute supported** — `HostName`, `User`, `Port`, `IdentityFile`,
+  `ProxyJump`, `ForwardAgent`, anything — stored generically, so new OpenSSH
+  keywords just work.
+- **Namespaces** — group hosts into separate files (`work`, `personal`, …),
+  picked up by a single glob `Include`.
+- **Import** — ingest the hosts already in your `~/.ssh/config`.
+- **OS-aware** — detects the platform and behaves accordingly.
+- **Single binary** — pure Go, no runtime, no cgo; cross-compiles to Windows and
+  Linux.
+- **Structured event log** — JSONL with rotation, retention and gzip.
+- **One config file** — everything tunable lives in `~/.shellrc/settings.toml`.
+
+## How it works
 
 ```
-shellrc/
-├── windows/
-│   └── Microsoft.PowerShell_profile.ps1   # PowerShell functions (source of truth)
-├── linux/
-│   └── bashrc                             # Bash functions (source of truth)
-├── ssh/
-│   ├── shared/work/*.config                # host definitions — ALL machines
-│   ├── shared/thanujan/*.config             # personal github / gitlab
-│   ├── local/*.config                      # per-device overrides (git-ignored)
-│   ├── windows/<PC-NAME>/config            # final config: Include lines only
-│   └── linux/<LABEL>/config                # final config: Include lines only
-├── registry/                              # SUBMODULE ssh_registry: S3 host data -> generated ssh config
-├── kit/                                   # SUBMODULE bash_kit: shortcut helpers (in progress)
-├── bin/shellrc                            # routes config/generate/host to the registry
-├── scripts/verify-ssh.sh                  # ssh audit (read-only; exit = failures)
-├── scripts/new-person.sh                  # set up for a different person
-├── docs/SETUP.md                          # new machine / new person / troubleshooting
-├── .claude/                               # repo agents + /check-shellrc skill
-├── install.ps1                            # Windows: profile loader + ssh Include
-├── install.sh                             # Linux:   bashrc loader + ssh Include
-├── .gitignore                             # Blocks keys / secrets / backups
-├── .gitattributes                         # Line-ending rules (ps1=CRLF, config/sh=LF)
-├── README.md                              # This file
-└── CLAUDE.md                              # Guidance for Claude Code / contributors
+~/.shellrc/                        # shellrc's own home
+├── settings.toml                  #   all settings (generated on first run)
+├── shellrc.db                     #   SQLite store — the SOURCE OF TRUTH
+└── logs/event_log.jsonl           #   rotating JSONL event log
+
+~/.ssh/.shellrc/<namespace>.config # GENERATED from the store — never hand-edit
+~/.ssh/config                      # gets: Include ~/.ssh/.shellrc/*.config
 ```
 
-Shell config is shared per platform; SSH config is per machine.
+You run shellrc → it writes the database → it regenerates the `*.config` files →
+OpenSSH reads them. The generated files are disposable; the database is truth.
 
-## Setup on a new machine
+## Install
 
-```powershell
-# Windows
-git clone git@github.com:ThanuMahee12/shellrc.git "$env:USERPROFILE\shellrc"
-& "$env:USERPROFILE\shellrc\install.ps1"
-```
+Pure-Go, so a single build produces one binary:
 
 ```bash
-# Linux - the label names this box's ssh config dir; omit it to be prompted
-git clone --recurse-submodules git@github.com:ThanuMahee12/shellrc.git ~/shellrc
-~/shellrc/install.sh bench-dev
+git clone git@github.com:ThanuMahee12/shellrc.git
+cd shellrc
+go build -o shellrc .          # → ./shellrc (or shellrc.exe on Windows)
 ```
 
-Each installer points your shell config and your `~/.ssh/config` at the repo (the
-latter via `Include`, per-machine), so the repo is the single source of truth —
-edit the files here and every new shell picks them up. On a new machine it seeds
-that machine's SSH config folder from an existing one. Both are idempotent and
-back up whatever they replace to `*.bak-<timestamp>`.
+Then put it on your `PATH` and run `shellrc init`.
 
-`install.sh` additionally retires the old root-owned `~/.bash_aliases_custom`
-block in `~/.bashrc`, since the repo copy supersedes it.
+> **Windows note:** if your machine enforces **Smart App Control**, it will block
+> an unsigned binary (including this one) from running. Build/run on Linux, or
+> see [Status](#status).
 
-## Daily workflow
-
-Edit the profile in the repo, then commit:
-
-```powershell
-cd "$env:USERPROFILE\shellrc"
-git pull                          # pull first (multi-device)
-# edit kit\windows\Microsoft.PowerShell_profile.ps1  or  ssh\windows\<PC-NAME>\config
-git add -A
-git commit -m "tweak: <what changed>"
-git push
-```
-
-On Linux, edit `kit/linux/bashrc` or a host file under `ssh/shared/` (each
-machine's own `config` is just `Include` lines — add hosts to the matching
-shared file, never to that) and reload with
-`. ~/.bashrc`.
-
-To pull updates on another machine: `git pull` (then restart your shell).
-
-Before committing, run `/check-shellrc` in Claude Code — it sweeps for leaked
-secrets, wrong line endings, syntax errors, and unresolvable SSH hosts.
-
-## Setup
-
-Full guide, including a different person and troubleshooting: **[docs/SETUP.md](docs/SETUP.md)**.
+## Usage
 
 ```bash
-git clone git@github.com:ThanuMahee12/shellrc.git ~/shellrc
-~/shellrc/install.sh <machine-label>
-cp /path/to/id_ed25519 ~/.ssh/ && chmod 600 ~/.ssh/id_ed25519
-. ~/.bashrc
-~/shellrc/scripts/verify-ssh.sh          # exit 0 = clean
+shellrc init                       # set up ~/.shellrc and link ~/.ssh/config
+
+# add a host (common flags + any directive via --set)
+shellrc add web1 --host 10.0.0.5 --user ec2-user --key ~/.ssh/id_ed25519 \
+                 --proxy jump --ns work --set ForwardAgent=yes
+
+shellrc list                       # list hosts (optionally --ns work)
+shellrc show web1                  # print the generated Host block
+shellrc set   web1 Port 2222       # set / change any attribute
+shellrc unset web1 ForwardAgent    # remove an attribute
+shellrc mv    web1 personal        # move to another namespace
+shellrc cp    web1 web2            # copy under a new alias
+shellrc rm    web1                 # delete
+
+shellrc import                     # pull hosts out of ~/.ssh/config
+shellrc generate                   # rewrite ~/.ssh/.shellrc/*.config
+shellrc status                     # where things live + detected OS
 ```
 
-Set it up for someone else — one command, `--dry-run` to preview:
+After any change, just `ssh web1` — OpenSSH reads the generated config.
 
-```bash
-scripts/new-person.sh <name> --user <corporate-login>
+## Configuration
+
+Everything is in `~/.shellrc/settings.toml`, generated with sensible defaults the
+first time you run any command. Highlights:
+
+```toml
+[log]
+max_size_mb    = 100      # rotate the event log at this size
+retention_days = 30       # keep rotated .jsonl.gz archives this long
+compress       = true
+
+[ssh]
+config_dir     = "~/.ssh/.shellrc"
+user_config    = "~/.ssh/config"
+manage_include = true
+
+[ssh.defaults]
+# directives applied to EVERY generated host unless it overrides them
+# LogLevel = "VERBOSE"    # e.g. log how each connection authenticates
 ```
 
-## Using on multiple devices
+Edit the file and re-run any command (or `shellrc generate`) to apply.
 
-- **Clone to `~/shellrc` on every device** (the loader and SSH `Include` assume that path).
-- `git pull` before editing; `git commit` + `git push` after. Git is both the sync and the backup.
-- **Keys are not in the repo.** Copy them to `~/.ssh/` on each device manually: `id_ed25519`, `id_gitlab`, `ivedha.pem`, `ec2-pair.pem`.
-- **Machine-specific settings** go in `local/local.ps1` or `local/local.sh` (git-ignored, auto-loaded) — never hard-code per-device values in the committed profile.
-- **Linux machine label** lives in `~/.shellrc-machine` (git-ignored), written by `install.sh`. It keys the machine's final SSH config dir and is deliberately not the hostname, which on EC2 changes with the instance's IP.
-- **SSH hosts are shared:** every machine reads the same `ssh/shared/**/*.config`, so a server-IP change reaches your other boxes on their next `git pull`. Only the Include-only `ssh/<platform>/<machine>/config` is per machine, and both installers generate it. Anything that must differ on one device goes in `ssh/local/*.config` (git-ignored).
+## Status
+
+Phase 1 is written but **not yet compiled** — the dependency tree hasn't been
+fetched (`go mod tidy`) and it hasn't been built on a real toolchain. The
+primary dev machine enforces Smart App Control, which blocks the Go compiler, so
+building happens on Linux / CI. Expect to run `go mod tidy && go build ./...`
+before first use.
+
+**Roadmap — Phase 2 (not built):** connection shortcuts — group verbs, service
+account `sudo su -` injection, and `scp`/`rsync` wrappers.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, architecture, and
+conventions. Working notes for Claude Code live in [CLAUDE.md](CLAUDE.md).
