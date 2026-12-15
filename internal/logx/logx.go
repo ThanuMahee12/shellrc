@@ -1,9 +1,9 @@
 // Package logx is shellrc's reusable structured event log. It writes JSONL
-// records (one JSON object per line) to ~/.shellrc/logs/event_log.jsonl,
-// rotating at a size threshold into a gzip'd, date-partitioned archive tree
-// (~/.shellrc/logs/archives/YYYY/YYYYMMDD/event_log-<ts>.jsonl.gz) with
-// age-based retention. Package-level helpers let any code just call logx.Info /
-// logx.Event without threading a logger through.
+// records (one JSON object per line) to ~/.shellrc/logs/event_log.jsonl and
+// relies on lumberjack for size-based rotation, retention and gzip: rotated
+// files land beside it as event_log-<timestamp>.jsonl.gz. Package-level helpers
+// let any code just call logx.Info / logx.Event without threading a logger
+// through.
 //
 //	logx.Event("host.save", "alias", "web1", "namespace", "work")
 //	// -> {"time":"...","level":"INFO","msg":"host.save","event":"host.save",
@@ -13,27 +13,30 @@ package logx
 import (
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
-	"time"
+
+	"gopkg.in/natefinch/lumberjack.v2"
 )
 
 // Options configures the rotating JSONL event log. Zero fields take defaults.
 type Options struct {
 	Dir        string     // active log directory (required), e.g. ~/.shellrc/logs
-	ArchiveDir string     // archive root (default: Dir/archives)
 	FileName   string     // default "event_log.jsonl"
 	MaxSizeMB  int        // rotate once the file exceeds this (default 100 MB)
-	MaxAgeDays int        // drop archived files older than this (default 30)
+	MaxBackups int        // cap rotated files kept (default 0 = unlimited)
+	MaxAgeDays int        // drop rotated files older than this (default 30)
 	Level      slog.Level // minimum level (default Info)
 }
 
 var (
 	// No-op until Init, so callers never need a nil check or ordering guarantee.
 	logger  = slog.New(slog.NewJSONHandler(io.Discard, nil))
-	current *rotator
+	current *lumberjack.Logger
 )
 
 // Init points the event log at Dir and installs the rotating JSONL handler.
+// Rotated files are always gzip'd (.jsonl.gz).
 func Init(opts Options) error {
 	if opts.FileName == "" {
 		opts.FileName = "event_log.jsonl"
@@ -44,20 +47,18 @@ func Init(opts Options) error {
 	if opts.MaxAgeDays == 0 {
 		opts.MaxAgeDays = 30
 	}
-	if opts.ArchiveDir == "" {
-		opts.ArchiveDir = filepath.Join(opts.Dir, "archives")
-	}
-
-	r, err := newRotator(
-		opts.Dir, opts.FileName, opts.ArchiveDir,
-		int64(opts.MaxSizeMB)*1024*1024,
-		time.Duration(opts.MaxAgeDays)*24*time.Hour,
-	)
-	if err != nil {
+	if err := os.MkdirAll(opts.Dir, 0o700); err != nil {
 		return err
 	}
-	current = r
-	logger = slog.New(slog.NewJSONHandler(r, &slog.HandlerOptions{Level: opts.Level}))
+
+	current = &lumberjack.Logger{
+		Filename:   filepath.Join(opts.Dir, opts.FileName),
+		MaxSize:    opts.MaxSizeMB,
+		MaxBackups: opts.MaxBackups,
+		MaxAge:     opts.MaxAgeDays,
+		Compress:   true,
+	}
+	logger = slog.New(slog.NewJSONHandler(current, &slog.HandlerOptions{Level: opts.Level}))
 	return nil
 }
 
