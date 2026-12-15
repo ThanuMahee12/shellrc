@@ -118,7 +118,28 @@ before first use.
 **Roadmap — Phase 2 (not built):** connection shortcuts — group verbs, service
 account `sudo su -` injection, and `scp`/`rsync` wrappers.
 
-## Contributing
+## Git setup
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for dev setup, architecture, and
-conventions. Working notes for Claude Code live in [CLAUDE.md](CLAUDE.md).
+```bash
+git clone git@github.com:ThanuMahee12/shellrc.git
+cd shellrc
+git config submodule.recurse true     # auto-update submodules on pull
+git submodule update --init           # fetch the release-tools submodule
+```
+
+Branch off `staging`, build + vet on a machine where Go runs, then open a PR into
+`main`. Full details in [GIT_WORKFLOW.md](GIT_WORKFLOW.md).
+
+## Project docs
+
+| Doc | What it covers |
+|-----|----------------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev setup, architecture, invariants |
+| [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Branching & day-to-day Git |
+| [BRANCHING_STRATEGY.md](BRANCHING_STRATEGY.md) | Branch naming & strategy |
+| [COMMIT_CONVENTION.md](COMMIT_CONVENTION.md) | Commit message standards |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Contributor behavior |
+| [LICENSE.md](LICENSE.md) | License (proprietary) |
+| [CLAUDE.md](CLAUDE.md) | Working notes for Claude Code |
+
