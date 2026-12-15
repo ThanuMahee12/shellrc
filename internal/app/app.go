@@ -1,0 +1,237 @@
+// Package app wires the pieces together: it owns the "assert/ensure" guard that
+// guarantees ~/.shellrc exists before any command runs, the first-run `init`,
+// a `status` readout, config generation, and the host operations the CLI calls.
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/ThanuMahee12/shellrc/internal/paths"
+	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
+	"github.com/ThanuMahee12/shellrc/internal/store"
+	"github.com/ThanuMahee12/shellrc/internal/system"
+)
+
+// Env is a ready-to-use shellrc environment: the program home exists, the store
+// is open and migrated, and the machine's system info has been detected.
+type Env struct {
+	Home    string // ~/.shellrc (program assets)
+	Store   *store.Store
+	Sys     system.Info
+	Version string
+}
+
+// Ensure is the guard run at the start of EVERY command. It self-heals a
+// machine: creates ~/.shellrc (0700) if missing, opens/migrates the SQLite
+// store, detects the OS and refreshes the cached system row. Callers must Close.
+func Ensure(version string) (*Env, error) {
+	home, err := paths.Home()
+	if err != nil {
+		return nil, fmt.Errorf("resolve home: %w", err)
+	}
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		return nil, fmt.Errorf("create %s: %w", home, err)
+	}
+
+	st, err := store.Open(paths.DB(home))
+	if err != nil {
+		return nil, fmt.Errorf("open store: %w", err)
+	}
+
+	sys := system.Detect()
+	if err := st.SaveSystem(sys, version); err != nil {
+		st.Close()
+		return nil, fmt.Errorf("cache system info: %w", err)
+	}
+
+	return &Env{Home: home, Store: st, Sys: sys, Version: version}, nil
+}
+
+// Close releases resources held by the environment.
+func (e *Env) Close() error {
+	if e.Store != nil {
+		return e.Store.Close()
+	}
+	return nil
+}
+
+// Init performs the explicit first-run setup: creates ~/.ssh/.shellrc, writes
+// any current config files, and wires ~/.ssh/config to Include them.
+func (e *Env) Init() error {
+	if err := e.Generate(); err != nil {
+		return err
+	}
+	added, err := e.wireSSHInclude()
+	if err != nil {
+		return err
+	}
+	configDir, _ := paths.ConfigDir()
+
+	fmt.Println("shellrc initialized")
+	fmt.Printf("  program home : %s\n", e.Home)
+	fmt.Printf("  store        : %s\n", paths.DB(e.Home))
+	fmt.Printf("  ssh configs  : %s%c<namespace>.config\n", configDir, os.PathSeparator)
+	if added {
+		fmt.Println("  linked       : added Include to ~/.ssh/config")
+	} else {
+		fmt.Println("  linked       : ~/.ssh/config already includes it")
+	}
+	return nil
+}
+
+// Generate (re)writes one ~/.ssh/.shellrc/<namespace>.config per namespace from
+// the store and removes config files for namespaces that no longer exist.
+func (e *Env) Generate() error {
+	configDir, err := paths.ConfigDir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		return fmt.Errorf("create %s: %w", configDir, err)
+	}
+
+	namespaces, err := e.Store.Namespaces()
+	if err != nil {
+		return err
+	}
+	keep := make(map[string]bool, len(namespaces))
+	for _, ns := range namespaces {
+		hosts, err := e.Store.List(ns)
+		if err != nil {
+			return err
+		}
+		path := paths.NamespaceConfig(configDir, ns)
+		if err := os.WriteFile(path, []byte(sshconfig.RenderNamespace(ns, hosts)), 0o600); err != nil {
+			return err
+		}
+		keep[filepath.Base(path)] = true
+	}
+
+	// Prune stale <namespace>.config files whose namespace is now empty.
+	matches, _ := filepath.Glob(filepath.Join(configDir, "*.config"))
+	for _, m := range matches {
+		if !keep[filepath.Base(m)] {
+			if err := os.Remove(m); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// --- host operations: each mutates the store, then regenerates config files ---
+
+// SaveHost creates or replaces a host, then regenerates.
+func (e *Env) SaveHost(h store.Host) error {
+	if err := e.Store.Save(h); err != nil {
+		return err
+	}
+	return e.Generate()
+}
+
+// DeleteHost removes a host, then regenerates. Reports whether one was removed.
+func (e *Env) DeleteHost(alias string) (bool, error) {
+	ok, err := e.Store.Delete(alias)
+	if err != nil || !ok {
+		return ok, err
+	}
+	return ok, e.Generate()
+}
+
+// MoveHost changes a host's namespace, then regenerates.
+func (e *Env) MoveHost(alias, namespace string) (bool, error) {
+	ok, err := e.Store.Move(alias, namespace)
+	if err != nil || !ok {
+		return ok, err
+	}
+	return ok, e.Generate()
+}
+
+// CopyHost duplicates a host under a new alias, then regenerates.
+func (e *Env) CopyHost(alias, newAlias, namespace string) error {
+	if err := e.Store.Copy(alias, newAlias, namespace); err != nil {
+		return err
+	}
+	return e.Generate()
+}
+
+// SetDirective sets any SSH attribute on a host, then regenerates.
+func (e *Env) SetDirective(alias, keyword, value string) error {
+	if err := e.Store.SetDirective(alias, keyword, value); err != nil {
+		return err
+	}
+	return e.Generate()
+}
+
+// UnsetDirective removes an SSH attribute from a host, then regenerates.
+func (e *Env) UnsetDirective(alias, keyword string) (bool, error) {
+	removed, err := e.Store.UnsetDirective(alias, keyword)
+	if err != nil || !removed {
+		return removed, err
+	}
+	return removed, e.Generate()
+}
+
+// wireSSHInclude ensures ~/.ssh/config contains the glob Include that pulls in
+// every namespace file. Returns whether a line was added. Idempotent.
+func (e *Env) wireSSHInclude() (bool, error) {
+	sshDir, err := paths.SSHDir()
+	if err != nil {
+		return false, err
+	}
+	if err := os.MkdirAll(sshDir, 0o700); err != nil {
+		return false, fmt.Errorf("create ~/.ssh: %w", err)
+	}
+	userCfg, err := paths.UserSSHConfig()
+	if err != nil {
+		return false, err
+	}
+
+	existing, err := os.ReadFile(userCfg)
+	if err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	if strings.Contains(string(existing), paths.IncludeLine) {
+		return false, nil
+	}
+
+	block := "# >>> shellrc >>>\n" + paths.IncludeLine + "\n# <<< shellrc <<<\n"
+	content := block
+	if len(existing) > 0 {
+		content = string(existing)
+		if !strings.HasSuffix(content, "\n") {
+			content += "\n"
+		}
+		content += block
+	}
+	if err := os.WriteFile(userCfg, []byte(content), 0o600); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// Status prints where shellrc lives and what it detected.
+func (e *Env) Status() error {
+	n, err := e.Store.HostCount()
+	if err != nil {
+		return err
+	}
+	configDir, _ := paths.ConfigDir()
+
+	fmt.Printf("shellrc %s\n", e.Version)
+	fmt.Printf("  program home : %s\n", e.Home)
+	fmt.Printf("  store        : %s\n", paths.DB(e.Home))
+	fmt.Printf("  ssh configs  : %s\n", configDir)
+	fmt.Printf("  os           : %s/%s", e.Sys.OS, e.Sys.Arch)
+	if e.Sys.Distro != "" {
+		fmt.Printf(" (%s)", e.Sys.Distro)
+	}
+	fmt.Println()
+	fmt.Printf("  hostname     : %s\n", e.Sys.Hostname)
+	fmt.Printf("  shell        : %s\n", e.Sys.Shell)
+	fmt.Printf("  hosts        : %d stored\n", n)
+	return nil
+}

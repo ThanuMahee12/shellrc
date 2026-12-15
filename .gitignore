@@ -42,3 +42,14 @@ Thumbs.db
 
 # Per-device SSH overrides (the README is tracked, the configs are not)
 ssh/local/*.config
+
+# =============================================================================
+#  Go build artifacts
+# =============================================================================
+/shellrc
+/shellrc.exe
+/dist/
+/vendor/
+*.exe
+*.out
+*.test
