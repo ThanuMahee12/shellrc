@@ -1,12 +1,11 @@
-package cmd
+package cli
 
 import (
 	"fmt"
 	"strconv"
 	"strings"
 
-	"github.com/ThanuMahee12/shellrc/internal/model"
-	"github.com/ThanuMahee12/shellrc/internal/sshconfig"
+	"github.com/ThanuMahee12/shellrc/internal/domain/model"
 
 	"github.com/spf13/cobra"
 )
@@ -25,7 +24,7 @@ func addCmd() *cobra.Command {
 		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if ns == "" {
-				ns = env.Settings.General.DefaultNamespace
+				ns = svc.Config.DefaultNamespace
 			}
 			if !model.ValidName(args[0]) {
 				return fmt.Errorf("invalid alias %q (use letters, digits, . - _)", args[0])
@@ -58,7 +57,7 @@ func addCmd() *cobra.Command {
 			if len(h.Directives) == 0 {
 				return fmt.Errorf("nothing to add: give --host (HostName) or --set Key=Value")
 			}
-			if err := env.SaveHost(h); err != nil {
+			if err := svc.SaveHost(h); err != nil {
 				return err
 			}
 			fmt.Printf("added %q in namespace %q\n", h.Alias, nsOr(ns))
@@ -84,7 +83,7 @@ func listCmd() *cobra.Command {
 		Short:   "List hosts (optionally filtered by namespace)",
 		Args:    cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			hosts, err := env.Store.List(ns)
+			hosts, err := svc.Hosts(ns)
 			if err != nil {
 				return err
 			}
@@ -109,14 +108,14 @@ func showCmd() *cobra.Command {
 		Short: "Show a host's full SSH config block",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			h, ok, err := env.Store.Get(args[0])
+			h, ok, err := svc.Host(args[0])
 			if err != nil {
 				return err
 			}
 			if !ok {
 				return fmt.Errorf("no host named %q", args[0])
 			}
-			fmt.Printf("# namespace: %s\n%s", h.Namespace, sshconfig.RenderHost(h))
+			fmt.Printf("# namespace: %s\n%s", h.Namespace, svc.RenderHost(h))
 			return nil
 		},
 	}
@@ -129,7 +128,7 @@ func setCmd() *cobra.Command {
 		Args:  cobra.MinimumNArgs(3),
 		RunE: func(_ *cobra.Command, args []string) error {
 			value := strings.Join(args[2:], " ")
-			if err := env.SetDirective(args[0], args[1], value); err != nil {
+			if err := svc.SetDirective(args[0], args[1], value); err != nil {
 				return err
 			}
 			fmt.Printf("set %s = %s on %q\n", args[1], value, args[0])
@@ -144,7 +143,7 @@ func unsetCmd() *cobra.Command {
 		Short: "Remove an SSH attribute from a host",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
-			removed, err := env.UnsetDirective(args[0], args[1])
+			removed, err := svc.UnsetDirective(args[0], args[1])
 			if err != nil {
 				return err
 			}
@@ -164,7 +163,7 @@ func rmCmd() *cobra.Command {
 		Short:   "Delete a host",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			ok, err := env.DeleteHost(args[0])
+			ok, err := svc.DeleteHost(args[0])
 			if err != nil {
 				return err
 			}
@@ -184,7 +183,7 @@ func mvCmd() *cobra.Command {
 		Short:   "Move a host to another namespace",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
-			ok, err := env.MoveHost(args[0], args[1])
+			ok, err := svc.MoveHost(args[0], args[1])
 			if err != nil {
 				return err
 			}
@@ -205,7 +204,7 @@ func cpCmd() *cobra.Command {
 		Short:   "Copy a host under a new alias",
 		Args:    cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
-			if err := env.CopyHost(args[0], args[1], ns); err != nil {
+			if err := svc.CopyHost(args[0], args[1], ns); err != nil {
 				return err
 			}
 			fmt.Printf("copied %q -> %q\n", args[0], args[1])

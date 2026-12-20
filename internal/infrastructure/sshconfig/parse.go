@@ -4,7 +4,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ThanuMahee12/shellrc/internal/model"
+	"github.com/ThanuMahee12/shellrc/internal/domain/model"
 
 	"github.com/kevinburke/ssh_config"
 )
@@ -13,7 +13,7 @@ import (
 // concrete Host blocks it defines as model.Hosts, directives preserved in order.
 // It skips the implicit global block, wildcard/pattern blocks (Host *, 10.*),
 // multi-pattern blocks (Host a b), and non-directive nodes (comments, includes).
-func Parse(r io.Reader) ([]model.Host, error) {
+func (Codec) Parse(r io.Reader) ([]model.Host, error) {
 	cfg, err := ssh_config.Decode(r)
 	if err != nil {
 		return nil, err

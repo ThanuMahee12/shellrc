@@ -27,7 +27,7 @@ config, and generate per-namespace config files.
 **Phase 2 — shortcuts — is NOT built yet**: the group verbs (`alc`, `bench`,
 `sli`), service-account `sudo su -` injection, and `scp`/`rsync` wrappers. When
 adding them, connecting is `golang.org/x/crypto/ssh` or shelling out to `ssh`;
-config parsing/rendering already lives in `internal/sshconfig`.
+config parsing/rendering already lives in `internal/infrastructure/sshconfig`.
 
 ## ⚠️ Build status: NOT yet compiled
 
@@ -40,38 +40,55 @@ from `Program Files`. **A compiled `shellrc.exe` would be blocked too.** So:
 - Build and test on **Linux** (e.g. a bench-dev box) or in **CI**, not here.
 - First build must run `go mod tidy` (pins versions, writes `go.sum`).
 - **Verify on first build**, especially: the `kevinburke/ssh_config` *render*
-  path (`internal/sshconfig/render.go`) was written against the library's
-  construction API blind — confirm `Host.String()` output is clean.
+  path (`internal/infrastructure/sshconfig/render.go`) was written against the
+  library's construction API blind — confirm `Host.String()` output is clean.
 
 Do not assume any change compiles. When you can reach a Go toolchain, prove it
 with `go build ./...` and `go vet ./...`.
 
 ## Layout
 
+Onion architecture: four rings, dependencies point strictly **inward**. The
+`domain` core depends on nothing; `application` depends only on the domain's
+entities + interfaces (ports); `infrastructure` implements those ports; the
+`bootstrap` composition root wires the concretes; `presentation` (the CLI)
+drives the application service.
+
 ```
 shellrc/
-├── main.go                       # entry → cmd.Execute(Version)
-├── go.mod                        # module github.com/ThanuMahee12/shellrc
-├── cmd/                          # cobra command tree
-│   ├── root.go                   #   root + PersistentPreRunE = the ensure guard
-│   ├── basic.go                  #   init, status, generate, version
-│   ├── host.go                   #   add, list, show, set, unset, rm, mv, cp
-│   └── import.go                 #   import
+├── main.go                                   # entry → cli.Execute(Version)
+├── go.mod                                    # module github.com/ThanuMahee12/shellrc
 ├── internal/
-│   ├── app/app.go                # Env, Ensure guard, Init, Generate, host ops
-│   ├── model/                    # generic data models (the base layer)
-│   │   ├── host.go               #   Host, Directive, Get/Set/Unset, ValidName
-│   │   └── attribute.go          #   advisory SSH attribute Catalog (req/optional)
-│   ├── store/                    # SQLite repository (pure-Go driver)
-│   │   ├── store.go              #   Open, migrate, schema, SaveSystem, HostCount
-│   │   └── hosts.go              #   Save/Get/List/Delete/Move/Copy/Set/Unset/Namespaces
-│   ├── sshconfig/                # ssh_config parse + render (kevinburke/ssh_config)
-│   │   ├── parse.go              #   Decode an ssh config → []model.Host
-│   │   └── render.go             #   model.Host → ssh config text
-│   ├── settings/settings.go      # settings.toml schema, Load, path resolvers
-│   ├── logx/logx.go              # slog + lumberjack JSONL event log
-│   ├── paths/paths.go            # the FIXED locations only
-│   └── system/system.go          # OS/arch/distro/shell detection
+│   ├── domain/                               # ── CORE (center): no outward deps ──
+│   │   ├── model/                            #   generic entities (the base layer)
+│   │   │   ├── host.go                       #     Host, Directive, Get/Set/Unset, ValidName
+│   │   │   ├── attribute.go                  #     advisory SSH attribute Catalog
+│   │   │   └── system.go                     #     SystemInfo value type
+│   │   └── port/ports.go                     #   interfaces: Store, Renderer, Parser,
+│   │                                         #     ConfigFiles, Logger (implemented outward)
+│   ├── application/                          # ── USE CASES: deps = domain only ──
+│   │   ├── service.go                        #   Service: Init, Generate, host ops, Import, Status
+│   │   └── config.go                         #   Config: resolved config value object
+│   ├── infrastructure/                       # ── ADAPTERS: implement the ports ──
+│   │   ├── persistence/                      #   SQLite impl of port.Store (pure-Go driver)
+│   │   │   ├── store.go                      #     Open, migrate, schema, SaveSystem, HostCount
+│   │   │   └── hosts.go                      #     Save/Get/List/Delete/Move/Copy/Set/Unset/Namespaces
+│   │   ├── sshconfig/                        #   Codec = port.Renderer + port.Parser
+│   │   │   ├── parse.go                      #     Decode an ssh config → []model.Host
+│   │   │   └── render.go                     #     model.Host → ssh config text
+│   │   ├── filesystem/configfiles.go         #   port.ConfigFiles: write/prune/include/open
+│   │   ├── settings/settings.go              #   settings.toml schema, Load, ToConfig()
+│   │   ├── logging/logging.go                #   slog + lumberjack JSONL log; port.Logger
+│   │   ├── platform/                         #   OS detection + the FIXED bootstrap paths
+│   │   │   ├── system.go                     #     Detect() → model.SystemInfo
+│   │   │   └── paths.go                      #     ~/.shellrc, settings.toml locations
+│   │   └── bootstrap/bootstrap.go            #   composition root = the ensure guard
+│   └── presentation/                         # ── UI (outermost): drives application ──
+│       └── cli/                              #   cobra command tree
+│           ├── root.go                       #     root + PersistentPreRunE → bootstrap.Ensure
+│           ├── basic.go                      #     init, status, generate, version
+│           ├── host.go                       #     add, list, show, set, unset, rm, mv, cp
+│           └── import.go                     #     import
 ├── .github/workflows/
 │   ├── release                   # submodule (ThanuMahee12/release-tools)
 │   └── sync-submodules.yml
@@ -84,17 +101,32 @@ shellrc/
 └── CLAUDE.md                     # root — this file (auto-loaded by Claude Code)
 ```
 
-### Layering (one direction, no cycles)
+### Layering (onion — dependencies point inward only, no cycles)
 
 ```
-cmd ──▶ app ──▶ store ──▶ model
-          ├───▶ sshconfig ──▶ model
-          ├───▶ settings
-          ├───▶ logx
-          └───▶ paths / system
+presentation/cli ──▶ application ──▶ domain/model
+       │                  └────────▶ domain/port  ◀── (interfaces)
+       │                                   ▲
+       └──▶ infrastructure/bootstrap       │ implemented by
+                  │                         │
+                  └──▶ persistence · sshconfig · filesystem ·
+                       settings · logging · platform ─────────┘
 ```
 
-`model` is the base: `store`, `sshconfig`, `app` and `cmd` all build on it.
+Rules the compiler now enforces by import graph:
+- **`domain`** imports nothing outward (only stdlib). It owns the entities
+  (`model`) and the interfaces (`port`).
+- **`application`** imports `domain/model` + `domain/port` only — never a
+  concrete store, ssh_config lib, or the filesystem. Use cases orchestrate
+  through ports.
+- **`infrastructure`** implements the ports (`persistence` → `port.Store`,
+  `sshconfig.Codec` → `port.Renderer`/`Parser`, `filesystem` →
+  `port.ConfigFiles`, `logging` → `port.Logger`). `settings` adapts the TOML
+  file into `application.Config`.
+- **`bootstrap`** is the one place that may import every layer: it constructs
+  the concrete adapters and injects them into `application.Service`.
+- **`presentation/cli`** depends inward on `application` (+ `bootstrap` only to
+  build the service).
 
 ## Runtime file layout (what shellrc creates on a machine)
 
@@ -115,33 +147,38 @@ Program assets live under `~/.shellrc`; everything SSH actually reads lives unde
 
 ## Key design decisions (preserve these)
 
-- **The ensure guard runs before EVERY command** (`app.Ensure`, wired as the
-  root cobra `PersistentPreRunE`). It self-heals: creates `~/.shellrc`, loads
-  (generating on first run) `settings.toml`, starts the event log, opens and
-  migrates the store, caches system info. The program never acts on a
-  half-set-up machine. Keep it that way.
+- **The ensure guard runs before EVERY command** (`bootstrap.Ensure`, invoked
+  by the root cobra `PersistentPreRunE`). It is the composition root: self-heals
+  (creates `~/.shellrc`, loads/generates `settings.toml`, starts the event log,
+  opens and migrates the store, caches system info) **and** wires the concrete
+  infrastructure adapters into `application.Service` through its ports. The
+  program never acts on a half-set-up machine. Keep it that way.
 - **SQLite is the source of truth; the `~/.ssh/.shellrc/*.config` files are
   generated output.** Never hand-edit them. Every host mutation calls
-  `app.Generate()` to rewrite the affected namespace file(s) and prune empty
-  ones.
+  `Service.Generate()`, which rewrites the affected namespace file(s) via the
+  `port.ConfigFiles` adapter and prunes empty ones.
 - **Generic directive model = all SSH attributes supported.** A host is an alias
   + namespace + an ordered list of `(keyword, value)` directives
   (`host_directives` table). There is no per-keyword schema, so any ssh_config
   attribute — including repeats like multiple `IdentityFile` — round-trips, and
   new OpenSSH keywords work with no code change. `model.Catalog` is *advisory*
   only (casing/help/required-vs-optional); it never limits what can be stored.
-- **`settings.toml` is the single source of configuration.** The `settings`
-  package owns every configurable location (store path, log dir, ssh config dir,
-  user config, namespace default) and resolves `~` and relative paths. `paths`
-  holds ONLY the fixed locations needed to bootstrap (`~/.shellrc`,
-  `settings.toml`, the namespace-file joiner). Do not reintroduce hardcoded
-  configurable paths elsewhere.
+- **`settings.toml` is the single source of configuration.** The
+  `infrastructure/settings` package owns every configurable location (store
+  path, log dir, ssh config dir, user config, namespace default), resolves `~`
+  and relative paths, and adapts the TOML into `application.Config` via
+  `ToConfig()` — so the core sees only resolved values, never a file format.
+  `infrastructure/platform` holds ONLY the fixed locations needed to bootstrap
+  (`~/.shellrc`, `settings.toml`). Do not reintroduce hardcoded configurable
+  paths elsewhere.
 - **Pure Go only — no cgo.** SQLite is `modernc.org/sqlite` (no gcc), so the
   binary cross-compiles to Windows and Linux as a single file. Do not add cgo
   dependencies.
-- **Reusable structured logging.** `logx.Info/Warn/Error/Event/With` are
-  package-level — call them anywhere, no logger threading. JSONL via `slog`,
-  rotation/retention/gzip via `lumberjack`, driven by `settings.toml [log]`.
+- **Reusable structured logging.** `logging.Info/Warn/Error/Event/With` are
+  package-level — call them anywhere, no logger threading. The application core
+  reaches them through the injected `port.Logger` (`logging.Port()`). JSONL via
+  `slog`, rotation/retention/gzip via `lumberjack`, driven by `settings.toml
+  [log]`.
 
 ## Settings schema (`~/.shellrc/settings.toml`)
 

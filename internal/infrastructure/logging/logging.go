@@ -1,20 +1,21 @@
-// Package logx is shellrc's reusable structured event log. It writes JSONL
-// records (one JSON object per line) to ~/.shellrc/logs/event_log.jsonl and
-// relies on lumberjack for size-based rotation, retention and gzip: rotated
-// files land beside it as event_log-<timestamp>.jsonl.gz. Package-level helpers
-// let any code just call logx.Info / logx.Event without threading a logger
-// through.
+// Package logging is shellrc's reusable structured event log and the adapter
+// behind port.Logger. It writes JSONL records (one JSON object per line) to
+// ~/.shellrc/logs/event_log.jsonl and relies on lumberjack for size-based
+// rotation, retention and gzip: rotated files land beside it as
+// event_log-<timestamp>.jsonl.gz.
 //
-//	logx.Event("host.save", "alias", "web1", "namespace", "work")
+//	logging.Event("host.save", "alias", "web1", "namespace", "work")
 //	// -> {"time":"...","level":"INFO","msg":"host.save","event":"host.save",
 //	//     "alias":"web1","namespace":"work"}
-package logx
+package logging
 
 import (
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	"github.com/ThanuMahee12/shellrc/internal/domain/port"
 
 	"gopkg.in/natefinch/lumberjack.v2"
 )
@@ -63,8 +64,16 @@ func Init(opts Options) error {
 	return nil
 }
 
-// L returns the active logger. Before Init it is a no-op logger.
-func L() *slog.Logger { return logger }
+// Port returns the port.Logger adapter the application core depends on.
+func Port() port.Logger { return adapter{} }
+
+// adapter bridges the package-level logger to port.Logger.
+type adapter struct{}
+
+func (adapter) Event(name string, args ...any) { Event(name, args...) }
+func (adapter) Info(msg string, args ...any)   { Info(msg, args...) }
+func (adapter) Warn(msg string, args ...any)   { Warn(msg, args...) }
+func (adapter) Error(msg string, args ...any)  { Error(msg, args...) }
 
 // With returns a child logger carrying persistent key/value context.
 func With(args ...any) *slog.Logger { return logger.With(args...) }

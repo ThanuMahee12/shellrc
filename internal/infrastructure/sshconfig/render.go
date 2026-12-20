@@ -1,6 +1,7 @@
-// Package sshconfig parses and renders OpenSSH config using
+// Package sshconfig is the adapter that parses and renders OpenSSH config using
 // kevinburke/ssh_config, so shellrc round-trips through a robust, well-tested
-// implementation rather than ad-hoc string handling.
+// implementation rather than ad-hoc string handling. Its Codec implements the
+// domain's port.Renderer and port.Parser.
 package sshconfig
 
 import (
@@ -8,10 +9,21 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ThanuMahee12/shellrc/internal/model"
+	"github.com/ThanuMahee12/shellrc/internal/domain/model"
+	"github.com/ThanuMahee12/shellrc/internal/domain/port"
 
 	"github.com/kevinburke/ssh_config"
 )
+
+// Codec implements both port.Renderer and port.Parser.
+var (
+	_ port.Renderer = Codec{}
+	_ port.Parser   = Codec{}
+)
+
+// Codec renders and parses OpenSSH config. It is stateless; the zero value is
+// ready to use.
+type Codec struct{}
 
 // buildHost converts a model.Host into an *ssh_config.Host AST node.
 func buildHost(h model.Host) (*ssh_config.Host, error) {
@@ -30,7 +42,7 @@ func buildHost(h model.Host) (*ssh_config.Host, error) {
 }
 
 // RenderHost renders one host block via the ssh_config serializer.
-func RenderHost(h model.Host) string {
+func (Codec) RenderHost(h model.Host) string {
 	sh, err := buildHost(h)
 	if err != nil {
 		return ""
@@ -40,7 +52,7 @@ func RenderHost(h model.Host) string {
 
 // RenderNamespace renders all hosts of a namespace into a config file body,
 // hosts sorted by alias for stable diffs.
-func RenderNamespace(namespace string, hosts []model.Host) string {
+func (Codec) RenderNamespace(namespace string, hosts []model.Host) string {
 	sorted := make([]model.Host, len(hosts))
 	copy(sorted, hosts)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Alias < sorted[j].Alias })

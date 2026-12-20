@@ -1,17 +1,23 @@
-// Package store is shellrc's SQLite-backed repository: the source of truth for
-// hosts and their SSH directives, plus a cache of the machine's system info.
-// The per-namespace ssh config files are generated from this store.
-package store
+// Package persistence is the SQLite adapter that implements the domain's
+// port.Store: the source of truth for hosts, their ordered directives, and the
+// cached system snapshot. The per-namespace ssh config files are generated from
+// this store by the application layer. Pure-Go driver (modernc.org/sqlite), no
+// cgo, so the binary stays a single cross-compiled file.
+package persistence
 
 import (
 	"database/sql"
 	"fmt"
 	"strings"
 
-	"github.com/ThanuMahee12/shellrc/internal/system"
+	"github.com/ThanuMahee12/shellrc/internal/domain/model"
+	"github.com/ThanuMahee12/shellrc/internal/domain/port"
 
 	_ "modernc.org/sqlite" // pure-Go driver, registered as "sqlite"
 )
+
+// Store is the SQLite-backed implementation of port.Store.
+var _ port.Store = (*Store)(nil)
 
 // Store wraps the SQLite database at ~/.shellrc/shellrc.db.
 type Store struct {
@@ -112,7 +118,7 @@ func (s *Store) migrate() error {
 }
 
 // SaveSystem upserts the single cached system-info row.
-func (s *Store) SaveSystem(i system.Info, version string) error {
+func (s *Store) SaveSystem(i model.SystemInfo, version string) error {
 	_, err := s.db.Exec(`
 INSERT INTO system (id, os, arch, hostname, shell, distro, version, updated_at)
 VALUES (1, ?, ?, ?, ?, ?, ?, datetime('now'))

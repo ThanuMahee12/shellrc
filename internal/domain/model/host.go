@@ -1,6 +1,7 @@
-// Package model holds shellrc's core data models, kept deliberately generic so
-// every SSH attribute is representable without per-keyword code. Storage,
-// rendering and the CLI all operate on these types.
+// Package model holds shellrc's core domain entities, kept deliberately generic
+// so every SSH attribute is representable without per-keyword code. It is the
+// center of the onion: it depends on nothing outward (no store, no CLI, no
+// third-party packages) and every other layer builds on it.
 package model
 
 import (

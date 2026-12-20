@@ -1,7 +1,8 @@
-// Package settings manages shellrc's single user-editable configuration file,
-// ~/.shellrc/settings.toml. It is generated with defaults on first run; every
-// command loads it, so edits take effect on the next invocation. All tunable
-// project settings live here - nothing else is a source of configuration.
+// Package settings is the adapter for shellrc's single user-editable
+// configuration file, ~/.shellrc/settings.toml. It owns the TOML schema, the
+// first-run default file, and `~`/relative-path resolution — then adapts all of
+// that into the application's resolved Config value object (ToConfig), so the
+// core never sees a file format or an unexpanded path.
 package settings
 
 import (
@@ -9,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/ThanuMahee12/shellrc/internal/application"
 
 	"github.com/BurntSushi/toml"
 )
@@ -67,22 +70,21 @@ func Defaults() Settings {
 	}
 }
 
-// DBPath resolves the SQLite store path against the program home.
-func (s Settings) DBPath(home string) string { return underHome(home, orDefault(s.Store.Database, "shellrc.db")) }
-
-// LogDir resolves the log directory against the program home.
-func (s Settings) LogDir(home string) string { return underHome(home, orDefault(s.Log.Dir, "logs")) }
-
-// ConfigDir is the expanded directory for generated <namespace>.config files.
-func (s Settings) ConfigDir() string { return expandHome(orDefault(s.SSH.ConfigDir, "~/.ssh/.shellrc")) }
-
-// UserConfig is the expanded path to the user's real ~/.ssh/config.
-func (s Settings) UserConfig() string { return expandHome(orDefault(s.SSH.UserConfig, "~/.ssh/config")) }
-
-// IncludeLine is the glob Include written into UserConfig. It keeps the ~ form
-// since OpenSSH expands it itself.
-func (s Settings) IncludeLine() string {
-	return "Include " + orDefault(s.SSH.ConfigDir, "~/.ssh/.shellrc") + "/*.config"
+// ToConfig resolves this document into the application's Config value object,
+// expanding every path against home (program home) and the user's home dir.
+func (s Settings) ToConfig(home, settingsPath string) application.Config {
+	return application.Config{
+		Home:             home,
+		SettingsPath:     settingsPath,
+		DefaultNamespace: orDefault(s.General.DefaultNamespace, "default"),
+		DBPath:           underHome(home, orDefault(s.Store.Database, "shellrc.db")),
+		LogDir:           underHome(home, orDefault(s.Log.Dir, "logs")),
+		SSHConfigDir:     expandHome(orDefault(s.SSH.ConfigDir, "~/.ssh/.shellrc")),
+		UserConfig:       expandHome(orDefault(s.SSH.UserConfig, "~/.ssh/config")),
+		IncludeLine:      "Include " + orDefault(s.SSH.ConfigDir, "~/.ssh/.shellrc") + "/*.config",
+		ManageInclude:    s.SSH.ManageInclude,
+		Defaults:         s.SSH.Defaults,
+	}
 }
 
 // LogLevel maps the configured level string to a slog.Level (default Info).

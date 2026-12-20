@@ -1,4 +1,4 @@
-package cmd
+package cli
 
 import (
 	"fmt"
@@ -20,15 +20,15 @@ func importCmd() *cobra.Command {
 			"kept unless --force.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			path := env.Settings.UserConfig()
+			path := svc.Config.UserConfig
 			if len(args) == 1 {
 				path = args[0]
 			}
 			if ns == "" {
-				ns = env.Settings.General.DefaultNamespace
+				ns = svc.Config.DefaultNamespace
 			}
 
-			imported, skipped, err := env.ImportConfig(path, ns, force)
+			imported, skipped, err := svc.ImportConfig(path, ns, force)
 			if err != nil {
 				return err
 			}

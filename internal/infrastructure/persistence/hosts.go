@@ -1,10 +1,10 @@
-package store
+package persistence
 
 import (
 	"database/sql"
 	"fmt"
 
-	"github.com/ThanuMahee12/shellrc/internal/model"
+	"github.com/ThanuMahee12/shellrc/internal/domain/model"
 )
 
 // Save creates or replaces a host (keyed by alias) and its directives in one

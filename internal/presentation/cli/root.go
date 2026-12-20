@@ -1,17 +1,20 @@
-// Package cmd defines shellrc's cobra command tree. Commands operate on a shared
-// *app.Env built by the root's PersistentPreRunE - that is the "assert/ensure"
-// guard, run before every command so ~/.shellrc always exists first.
-package cmd
+// Package cli is shellrc's presentation layer: the cobra command tree. It is the
+// outermost ring — it depends inward on the application service and the domain
+// model, and it reaches the composition root (bootstrap) only to build that
+// service. Commands operate on a shared *application.Service built by the root's
+// PersistentPreRunE, the "assert/ensure" guard run before every command.
+package cli
 
 import (
-	"github.com/ThanuMahee12/shellrc/internal/app"
+	"github.com/ThanuMahee12/shellrc/internal/application"
+	"github.com/ThanuMahee12/shellrc/internal/infrastructure/bootstrap"
 
 	"github.com/spf13/cobra"
 )
 
 var (
-	version string   // set by Execute
-	env     *app.Env // built per-invocation by the ensure guard
+	version string               // set by Execute
+	svc     *application.Service // built per-invocation by the ensure guard
 )
 
 // Execute builds the command tree and runs it.
@@ -31,16 +34,16 @@ func newRoot() *cobra.Command {
 			if cmd.Name() == "version" {
 				return nil
 			}
-			e, err := app.Ensure(version)
+			s, err := bootstrap.Ensure(version)
 			if err != nil {
 				return err
 			}
-			env = e
+			svc = s
 			return nil
 		},
 		PersistentPostRunE: func(_ *cobra.Command, _ []string) error {
-			if env != nil {
-				return env.Close()
+			if svc != nil {
+				return svc.Close()
 			}
 			return nil
 		},

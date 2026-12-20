@@ -1,4 +1,4 @@
-package cmd
+package cli
 
 import (
 	"fmt"
@@ -11,7 +11,7 @@ func initCmd() *cobra.Command {
 		Use:   "init",
 		Short: "Set up ~/.shellrc on this machine and link ~/.ssh/config",
 		Args:  cobra.NoArgs,
-		RunE:  func(*cobra.Command, []string) error { return env.Init() },
+		RunE:  func(*cobra.Command, []string) error { return svc.Init() },
 	}
 }
 
@@ -21,7 +21,7 @@ func statusCmd() *cobra.Command {
 		Aliases: []string{"doctor"},
 		Short:   "Show where shellrc lives and what it detected",
 		Args:    cobra.NoArgs,
-		RunE:    func(*cobra.Command, []string) error { return env.Status() },
+		RunE:    func(*cobra.Command, []string) error { return svc.Status() },
 	}
 }
 
@@ -32,7 +32,7 @@ func generateCmd() *cobra.Command {
 		Short:   "Regenerate ~/.ssh/.shellrc/*.config from the store",
 		Args:    cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			if err := env.Generate(); err != nil {
+			if err := svc.Generate(); err != nil {
 				return err
 			}
 			fmt.Println("regenerated ~/.ssh/.shellrc/*.config")
