@@ -1,0 +1,47 @@
+# --- Go build output ---
+# Compiled binaries (shellrc / shellrc.exe) and release bundles.
+/shellrc
+/shellrc.exe
+/dist/
+*.exe
+*.test
+*.out
+
+# Go workspace / vendor (not used; keep the single-module layout)
+/vendor/
+go.work
+go.work.sum
+
+# Coverage / profiling
+*.prof
+coverage.*
+
+# --- Secrets & SSH material (NEVER commit) ---
+*.pem
+id_*
+!*.pub
+known_hosts*
+authorized_keys*
+*.env
+.env
+.env.*
+secrets*
+credentials*
+.credentials
+
+# --- Per-machine runtime state (shellrc writes under ~/.shellrc, but guard anyway) ---
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+*.jsonl.gz
+
+# --- Editor / OS cruft ---
+.idea/
+.vscode/
+*.bak
+*.bak*
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
