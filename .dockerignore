@@ -1,0 +1,8 @@
+# Keep the Docker build context small — only source + module files are needed to
+# build. Everything here is excluded from what gets sent to the Docker daemon.
+.git
+.github
+sandbox
+dist
+docs
+*.md

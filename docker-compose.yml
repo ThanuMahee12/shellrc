@@ -1,0 +1,25 @@
+# docker-compose.yml — shellrc development environment.
+#
+# This is NOT orchestrating multiple services (shellrc is a single binary with
+# embedded SQLite — there is nothing to orchestrate). It is a convenient, reusable
+# definition of our dev container, so build/run/test commands stay short:
+#
+#   docker compose run --rm dev go build ./...
+#   docker compose run --rm dev go run .
+#   docker compose run --rm dev go test ./...
+#   docker compose run --rm dev go vet ./...
+#
+services:
+  dev:
+    image: golang:1.23          # the official Go toolchain image (no custom build)
+    working_dir: /src
+    volumes:
+      - .:/src                  # live-mount the repo: edits on Windows are seen instantly
+      - gomod:/go/pkg/mod       # persist downloaded modules between runs (faster rebuilds)
+    environment:
+      # Point HOME at an in-repo sandbox so shellrc writes to ./sandbox/.ssh and
+      # ./sandbox/.shellrc — your REAL ~/.ssh is never touched during testing.
+      HOME: /src/sandbox
+
+volumes:
+  gomod:                        # named volume that survives between `compose run`s

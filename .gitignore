@@ -36,6 +36,9 @@ credentials*
 *.jsonl
 *.jsonl.gz
 
+# --- Docker dev sandbox (fake HOME for safe testing; never commit) ---
+/sandbox/
+
 # --- Editor / OS cruft ---
 .idea/
 .vscode/
