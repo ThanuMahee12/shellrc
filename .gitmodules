@@ -1,4 +1,0 @@
-[submodule "release"]
-	path = .github/workflows/release
-	url = git@github.com:ThanuMahee12/release-tools.git
-	branch = main
