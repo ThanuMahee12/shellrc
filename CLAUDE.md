@@ -150,29 +150,29 @@ presentation (CLI)  ──▶  application (use cases)  ──▶  domain (model
                    └──▶ infrastructure (adapters) ──────────────┘
 ```
 
-Target package layout (to be rebuilt):
+Target package layout (flat — packages live directly under the module root; we
+deliberately do **not** use an `internal/` wrapper):
 
 ```
-internal/
-  domain/
-    model/        # entities: Host, Directive, Group, ServiceUser, SystemInfo
-    port/         # interfaces: Store, Renderer, Parser, ConfigFiles,
+domain/
+  model/          # entities: Host, Directive, Group, ServiceUser, SystemInfo
+  port/           # interfaces: Store, Renderer, Parser, ConfigFiles,
                   #   Transport (ssh/scp/rsync), Logger, Cache
-  application/
-    service.go    # use cases; depends on domain ONLY
-    config.go     # resolved configuration value object
-  infrastructure/
-    persistence/  # SQLite adapter  -> port.Store
-    sshconfig/    # ssh_config codec -> port.Renderer + port.Parser
-    filesystem/   # generated-config I/O -> port.ConfigFiles
-    transport/    # ssh/scp/rsync adapters -> port.Transport  (Phase 2)
-    settings/     # settings.toml -> application.Config
-    logging/      # slog + lumberjack -> port.Logger
-    cache/        # in-memory / on-disk cache -> port.Cache
-    platform/     # OS detection + fixed bootstrap paths
-    bootstrap/    # composition root (wires concretes, runs the ensure guard)
-  presentation/
-    cli/          # cobra command tree
+application/
+  service.go      # use cases; depends on domain ONLY
+  config.go       # resolved configuration value object
+infrastructure/
+  persistence/    # SQLite adapter  -> port.Store
+  sshconfig/      # ssh_config codec -> port.Renderer + port.Parser
+  filesystem/     # generated-config I/O -> port.ConfigFiles
+  transport/      # ssh/scp/rsync adapters -> port.Transport  (Phase 2)
+  settings/       # settings.toml -> application.Config
+  logging/        # slog + lumberjack -> port.Logger
+  cache/          # in-memory / on-disk cache -> port.Cache
+  platform/       # OS detection + fixed bootstrap paths
+  bootstrap/      # composition root (wires concretes, runs the ensure guard)
+presentation/
+  cli/            # cobra command tree
 main.go           # entry → cli.Execute(Version)
 ```
 
