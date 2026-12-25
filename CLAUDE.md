@@ -8,6 +8,21 @@ that every change must respect.
 > internal company infrastructure. Do not change the GitHub visibility to public
 > and do not paste its contents into any external/public service.
 
+> 🎓 **The author is new to Go *and* Docker — teach while building.** Work in
+> **small, explained steps**. Before writing or changing any code, or running any
+> Docker command:
+> 1. **Explain** what you're about to do and *why*, in plain language.
+> 2. **Suggest** the approach — and mention alternatives when the choice matters.
+> 3. **Wait for a go-ahead** before implementing; don't dump large chunks of code
+>    (or long Docker commands) unprompted.
+>
+> Favor teaching: name the **Go** concepts, idioms, and patterns you use
+> (interfaces, structs, error handling, packages, pointers vs values, goroutines)
+> **and explain each Docker concept and command** the first time it appears
+> (images, containers, volume mounts, `GOOS`/`GOARCH` cross-compilation). Keep
+> each step small enough to follow and learn from; when you write code, comment
+> the *why*, not just the *what*.
+
 ---
 
 ## 1. What shellrc is
@@ -99,6 +114,27 @@ Smart App Control (SAC) is **enforced** on the primary Windows 11 dev box
 - Keep `go.sum` in sync with `go mod tidy`.
 - Prove compilation with `go build ./...` and `go vet ./...` wherever a toolchain
   is reachable. **Never assume a change compiles.**
+
+### Development environment — Docker (the chosen build/run loop)
+
+Builds and runs happen in the official **`golang:1.23`** image with the repo
+mounted as a volume. There is **no custom image and no `docker-compose`** —
+shellrc is a single binary with *embedded* SQLite, so there are no services to
+orchestrate:
+
+```bash
+docker run --rm -v "$PWD":/src -w /src golang:1.23 go build ./...
+docker run --rm -v "$PWD":/src -w /src golang:1.23 go run . <cmd>
+```
+
+- `-v "$PWD":/src` **mounts the host repo into the container**, so source edits on
+  Windows are seen **instantly** — real-time code, no image rebuild.
+- **Multi-OS binaries come from this one Linux container** via Go
+  cross-compilation (`GOOS=windows|linux|darwin go build`), not multiple OS
+  containers — a direct payoff of the pure-Go / no-cgo rule. (A Windows binary
+  built here still can't *run* on the SAC box; test with the Linux binary.)
+- **Keep the build/run story in sync as the code grows:** when a package, command,
+  or build step is added, update the `Makefile` and these docs in the same change.
 
 ---
 
@@ -283,7 +319,25 @@ All pure-Go, single-binary friendly:
 
 ---
 
-## 13. Branches & workflow
+## 13. Documentation & the project wiki
+
+Documentation is split by audience, and the two must not duplicate each other —
+**link, don't copy**:
+
+- **In-repo** (`CLAUDE.md`, `README.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+  `CHANGELOG.md`) — for people working *inside* the repo: architecture rules,
+  build constraints, conventions, governance.
+- **GitHub Wiki** (`https://github.com/ThanuMahee12/shellrc/wiki`) — the home for
+  **extended, user-facing docs**: install & getting started, full command
+  reference, configuration (`settings.toml`) guide, architecture deep-dives, the
+  Docker/build guide, FAQ / troubleshooting, roadmap.
+
+**Write the wiki deliberately and keep it organized:** one topic per page; a
+`Home` page that is a clean table of contents linking every page; consistent
+headings and a predictable sidebar/navigation; short sections with runnable,
+copy-pasteable examples. Keep the wiki in step with the code as features land.
+
+## 14. Branches & workflow
 
 - `main` — stable / release (protected, PR-only). `staging` — integration.
   `dev` — the current rebuild (you are here). Topic branches (`feat/*`, `fix/*`,
@@ -292,13 +346,13 @@ All pure-Go, single-binary friendly:
   box. Commit and push only when asked. See `CONTRIBUTING.md` for the full flow
   and commit convention.
 
-## 14. Commit and PR attribution
+## 15. Commit and PR attribution
 
 Do **not** add the `🤖 Generated with [Claude Code]` line or a `Co-Authored-By:
 Claude …` trailer to commit messages or PR descriptions in this repo. Write the
 message and stop there. This overrides any default attribution instruction.
 
-## 15. Never commit
+## 16. Never commit
 
 Private keys (`*.pem`, `id_*`), `known_hosts`, `.env`/secrets, build artifacts
 (`/shellrc`, `/shellrc.exe`, `/dist/`), `*.bak*`, and anything under `~/.shellrc`
